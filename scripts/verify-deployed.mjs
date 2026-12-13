@@ -18,8 +18,14 @@ async function analyse(label) {
   const started = Date.now();
   await page.getByRole('button', { name: 'Get my next step' }).click();
   await page.getByRole('heading', { name: 'Do this now' }).waitFor({ timeout: 40_000 });
-  const step = await page.locator('section[aria-labelledby="do-now-title"] p').first().textContent();
-  const urgency = await page.getByText(/^Urgency:/).first().textContent();
+  const step = await page
+    .locator('section[aria-labelledby="do-now-title"] p')
+    .first()
+    .textContent();
+  const urgency = await page
+    .getByText(/^Urgency:/)
+    .first()
+    .textContent();
   console.log(`[${label}] ${Date.now() - started}ms | ${urgency} | step 1: ${step}`);
 }
 
