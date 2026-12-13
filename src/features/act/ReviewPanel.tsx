@@ -76,7 +76,7 @@ function FieldRow({
           value={field.value ?? ''}
           placeholder={t.unknown}
           onChange={(event) => onEdit(fieldKey, event.target.value)}
-          className={`${inputClass} field-sizing-content resize-none`}
+          className={`${inputClass} field-sizing-content resize-none wrap-anywhere`}
           {...validity}
         />
       ) : (

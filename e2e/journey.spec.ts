@@ -133,3 +133,29 @@ test('a file the platform rejects as too large gets a clear, specific message', 
   await expect(page.getByRole('alert')).toHaveText(/That file is too large/);
   await expect(page.getByRole('link', { name: /Call 112/ }).first()).toBeVisible();
 });
+
+test('an over-long fact is flagged, and a corrected count is the only one handed off', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Mixed-up location (Hinglish + screenshot)' }).click();
+  await page.getByRole('button', { name: 'Get my next step' }).click();
+  await expect(page.getByRole('heading', { name: 'Do this now' })).toBeVisible();
+
+  const location = page.getByLabel('Location', { exact: true });
+  await location.fill('a'.repeat(201));
+  await expect(location).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByText(/shorten it to 200 characters/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Update my plan' })).toBeDisabled();
+  await expectAccessible(page);
+  await expectNoHorizontalScroll(page);
+
+  await location.fill('Sector 41 bus depot');
+  await page.getByLabel('Number of people', { exact: true }).fill('5');
+  await expect(page.getByRole('button', { name: 'Update my plan' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Prepare a message for responders' }).click();
+  const script = page.getByText(/I'm reporting an incident near Sector 41 bus depot/);
+  await expect(script).toContainText('Number of people affected: 5.');
+  await expect(script).not.toContainText(/\bthree\b/i);
+  await expectAccessible(page);
+});
