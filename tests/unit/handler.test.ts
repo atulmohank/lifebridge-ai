@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { REMOVED_NUMBER } from '../../shared/phoneScrub';
 import { LIMITS } from '../../shared/limits';
-import { handleAnalyze, sanitizeAnalysis } from '../../server/handler';
+import { applyCorrections, handleAnalyze, sanitizeAnalysis } from '../../server/handler';
 import { buildUserPrompt, ANALYSIS_JSON_SCHEMA } from '../../server/prompt';
 import { AnalyzeRequestSchema } from '../../shared/schema';
 import { makeAnalysis } from '../fixtures';
@@ -41,7 +41,7 @@ describe('handleAnalyze', () => {
 
   it('classifies generator failures without leaking details', async () => {
     const failing = vi.fn().mockRejectedValue(new DOMException('slow', 'TimeoutError'));
-    const result = await handleAnalyze({ text: 'help' }, failing);
+    const result = await handleAnalyze({ text: 'help' }, failing, 0);
     expect(result.status).toBe(504);
     expect(JSON.stringify(result.body)).not.toContain('slow');
   });
@@ -58,6 +58,53 @@ describe('handleAnalyze', () => {
     expect(result.body.analysis.steps[0]?.text).toBe(
       `Call 112, or dial ${REMOVED_NUMBER}, or ${REMOVED_NUMBER}.`,
     );
+  });
+});
+
+describe('retry and corrections', () => {
+  it('retries a transient failure once, then succeeds', async () => {
+    const generate = vi
+      .fn()
+      .mockRejectedValueOnce(Object.freeze({ status: 503 }))
+      .mockResolvedValueOnce(JSON.stringify(makeAnalysis()));
+    const result = await handleAnalyze({ text: 'help' }, generate, 0);
+    expect(result.status).toBe(200);
+    expect(generate).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not retry rate limits or permanent errors', async () => {
+    const limited = vi.fn().mockRejectedValue(Object.freeze({ status: 429 }));
+    expect((await handleAnalyze({ text: 'help' }, limited, 0)).status).toBe(429);
+    expect(limited).toHaveBeenCalledTimes(1);
+  });
+
+  it('forces confirmed facts into fields and drops contradictions they resolve', async () => {
+    const body = { text: 'fire', corrections: { location: 'Sector 41 bus depot', affected: ' ' } };
+    const result = await handleAnalyze(body, ok(makeAnalysis()), 0);
+    if (!result.body.ok) throw new Error('expected success');
+    expect(result.body.analysis.fields.location).toEqual({
+      value: 'Sector 41 bus depot',
+      source: 'user',
+    });
+    expect(result.body.analysis.fields.affected.source).toBe('text');
+    expect(result.body.analysis.contradictions).toEqual([]);
+  });
+
+  it('keeps unrelated contradictions', () => {
+    const analysis = makeAnalysis({
+      contradictions: [
+        {
+          field: 'other',
+          summary: 'Time differs',
+          options: [
+            { value: 'now', source: 'text' },
+            { value: 'yesterday', source: 'image' },
+          ],
+        },
+      ],
+    });
+    expect(applyCorrections(analysis, { location: 'x' }).contradictions).toHaveLength(1);
+    expect(applyCorrections(analysis)).toBe(analysis);
   });
 });
 

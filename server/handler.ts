@@ -5,8 +5,10 @@ import { resolveResourceIds } from '../shared/resources.js';
 import {
   AnalysisSchema,
   AnalyzeRequestSchema,
+  FIELD_KEYS,
   type Analysis,
   type AnalyzeResponse,
+  type Corrections,
   type ParsedAnalyzeRequest,
 } from '../shared/schema.js';
 import type { GenerateAnalysis } from './gemini.js';
@@ -73,6 +75,53 @@ export function sanitizeAnalysis(analysis: Analysis): Analysis {
   };
 }
 
+/**
+ * Facts the person confirmed always win, whatever the model says: their values replace the
+ * model's fields, and contradictions about those fields are dropped as resolved.
+ */
+export function applyCorrections(analysis: Analysis, corrections: Corrections = {}): Analysis {
+  const confirmed = FIELD_KEYS.filter((key) => (corrections[key] ?? '').trim() !== '');
+  if (confirmed.length === 0) return analysis;
+  const fields = { ...analysis.fields };
+  for (const key of confirmed) {
+    fields[key] = { value: (corrections[key] ?? '').trim(), source: 'user' };
+  }
+  const contradictions = analysis.contradictions.filter(
+    (c) => c.field === 'other' || !confirmed.includes(c.field),
+  );
+  return { ...analysis, fields, contradictions };
+}
+
+type Attempt =
+  | { readonly ok: true; readonly analysis: Analysis }
+  | { readonly ok: false; readonly error: AppError };
+
+async function attempt(
+  request: ParsedAnalyzeRequest,
+  generate: GenerateAnalysis,
+): Promise<Attempt> {
+  try {
+    const analysis = parseModelOutput(await generate(request));
+    return analysis ? { ok: true, analysis } : { ok: false, error: appError('bad_model_output') };
+  } catch (error) {
+    return { ok: false, error: classifyError(error) };
+  }
+}
+
+const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** One call, plus a single retry for transient failures (503, timeouts, malformed output). */
+async function generateWithRetry(
+  request: ParsedAnalyzeRequest,
+  generate: GenerateAnalysis,
+  retryDelayMs: number,
+): Promise<Attempt> {
+  const first = await attempt(request, generate);
+  if (first.ok || !first.error.retryable || first.error.code === 'rate_limited') return first;
+  await wait(retryDelayMs);
+  return attempt(request, generate);
+}
+
 function parseModelOutput(raw: string): Analysis | null {
   try {
     const parsed = AnalysisSchema.safeParse(JSON.parse(raw));
@@ -89,6 +138,7 @@ function parseModelOutput(raw: string): Analysis | null {
 export async function handleAnalyze(
   body: unknown,
   generate: GenerateAnalysis,
+  retryDelayMs: number = LIMITS.retryDelayMs,
 ): Promise<HandlerResult> {
   const parsed = AnalyzeRequestSchema.safeParse(body);
   if (!parsed.success) {
@@ -99,15 +149,9 @@ export async function handleAnalyze(
   const tooLarge = mediaError(parsed.data);
   if (tooLarge) return errorResult(tooLarge);
 
-  let raw: string;
-  try {
-    raw = await generate(parsed.data);
-  } catch (error) {
-    return errorResult(classifyError(error));
-  }
+  const result = await generateWithRetry(parsed.data, generate, retryDelayMs);
+  if (!result.ok) return errorResult(result.error);
 
-  const analysis = parseModelOutput(raw);
-  if (!analysis) return errorResult(appError('bad_model_output'));
-
-  return { status: 200, body: { ok: true, analysis: sanitizeAnalysis(analysis) } };
+  const analysis = applyCorrections(sanitizeAnalysis(result.analysis), parsed.data.corrections);
+  return { status: 200, body: { ok: true, analysis } };
 }

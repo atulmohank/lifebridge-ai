@@ -21,7 +21,7 @@ describe('describe screen', () => {
     const user = userEvent.setup();
     render(<App />);
     expect(screen.getByRole('link', { name: /Call 112/ })).toHaveAttribute('href', 'tel:112');
-    await user.click(screen.getByRole('button', { name: 'हिंदी' }));
+    await user.click(screen.getByRole('button', { name: /^हिं\s*हिंदी$/ }));
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('क्या हो रहा है?');
     expect(document.documentElement.lang).toBe('hi');
   });

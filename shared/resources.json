@@ -5,7 +5,43 @@
     "number": "112",
     "purpose": "Single national emergency number for police, fire, ambulance and other emergency help.",
     "jurisdiction": "All of India",
-    "sourceUrl": "https://112.gov.in/",
+    "sourceUrl": "https://www.mha.gov.in/en",
+    "verifiedAt": "2026-12-13"
+  },
+  {
+    "id": "women-helpline-181",
+    "name": "Women Helpline (WHL)",
+    "number": "181",
+    "purpose": "Support for women facing violence or harassment, in public or private spaces.",
+    "jurisdiction": "All of India (Mission Shakti, Ministry of Women and Child Development)",
+    "sourceUrl": "https://missionshakti.wcd.gov.in/",
+    "verifiedAt": "2026-12-13"
+  },
+  {
+    "id": "child-helpline-1098",
+    "name": "Child Helpline",
+    "number": "1098",
+    "purpose": "Help for children in distress or at risk, and for adults reporting a child in danger.",
+    "jurisdiction": "All of India (Mission Vatsalya, Ministry of Women and Child Development)",
+    "sourceUrl": "https://missionvatsalya.wcd.gov.in/",
+    "verifiedAt": "2026-12-13"
+  },
+  {
+    "id": "cyber-fraud-1930",
+    "name": "National Cyber Crime Helpline",
+    "number": "1930",
+    "purpose": "Report financial cyber fraud quickly, such as UPI, card or online banking scams.",
+    "jurisdiction": "All of India (Ministry of Home Affairs)",
+    "sourceUrl": "https://cybercrime.gov.in/",
+    "verifiedAt": "2026-12-13"
+  },
+  {
+    "id": "tele-manas-14416",
+    "name": "Tele MANAS",
+    "number": "14416",
+    "purpose": "Free mental health support by phone, including emotional distress and crisis.",
+    "jurisdiction": "All of India (National Tele Mental Health Programme, Ministry of Health)",
+    "sourceUrl": "https://telemanas.mohfw.gov.in/",
     "verifiedAt": "2026-12-13"
   }
 ]

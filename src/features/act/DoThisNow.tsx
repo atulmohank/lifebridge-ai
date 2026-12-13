@@ -18,7 +18,7 @@ export function DoThisNow({ steps, outdated }: DoThisNowProps): React.JSX.Elemen
   return (
     <Card as="section" tone="hero" labelledBy="do-now-title" className="animate-rise relative">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="do-now-title" className="text-lg font-bold text-coral">
+        <h2 id="do-now-title" className="text-lg font-bold text-coral-soft">
           {t.doThisNow}
         </h2>
         {outdated && (
@@ -39,7 +39,7 @@ export function DoThisNow({ steps, outdated }: DoThisNowProps): React.JSX.Elemen
           </summary>
           <ol
             start={2}
-            className="mt-3 flex list-decimal flex-col gap-3 pl-7 text-lg marker:font-bold marker:text-coral"
+            className="mt-3 flex list-decimal flex-col gap-3 pl-7 text-lg marker:font-bold marker:text-coral-soft"
           >
             {rest.map((step) => (
               <li key={step.text}>

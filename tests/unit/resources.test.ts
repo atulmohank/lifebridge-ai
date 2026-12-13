@@ -26,6 +26,7 @@ describe('resource directory', () => {
 
   it('maps ids to entries', () => {
     expect(resourcesForIds(['nope']).map((r) => r.number)).toEqual(['112']);
+    expect(resourcesForIds(['cyber-fraud-1930']).map((r) => r.number)).toEqual(['112', '1930']);
   });
 
   it('never puts numbers in the prompt catalogue', () => {

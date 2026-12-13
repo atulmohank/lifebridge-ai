@@ -6,13 +6,13 @@ export const LIMITS = {
   maxAudioSeconds: 90,
   imageMaxEdgePx: 1280,
   imageJpegQuality: 0.82,
-  requestTimeoutMs: 25_000,
+  requestTimeoutMs: 12_000,
+  retryDelayMs: 400,
   clientTimeoutMs: 32_000,
 } as const;
 
 export const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 export const AUDIO_TYPES = ['audio/webm', 'audio/mpeg', 'audio/mp4', 'audio/x-m4a'] as const;
-
 
 /** Strips MIME parameters such as `;codecs=opus` and lower-cases the type. */
 export function baseMimeType(mimeType: string): string {

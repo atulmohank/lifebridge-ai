@@ -4,6 +4,9 @@ import { REMOVED_NUMBER, scrubPhoneNumbers } from '../../shared/phoneScrub';
 describe('scrubPhoneNumbers', () => {
   it('keeps verified directory numbers', () => {
     expect(scrubPhoneNumbers('Call 112 right now.')).toBe('Call 112 right now.');
+    expect(scrubPhoneNumbers('Dial 1930 to report the fraud')).toBe(
+      'Dial 1930 to report the fraud',
+    );
   });
 
   it('removes unverified short numbers next to calling words', () => {

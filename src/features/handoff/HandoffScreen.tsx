@@ -36,7 +36,7 @@ export function HandoffScreen(props: HandoffScreenProps): React.JSX.Element {
         </h1>
         <p className="max-w-[60ch] text-lg text-ink-soft">{t.handoffLead}</p>
         {input.outdated && (
-          <p className="flex items-center gap-2">
+          <p className="flex flex-col items-start gap-2">
             <Badge tone="outdated" icon="alert">
               {t.outdatedTag}
             </Badge>

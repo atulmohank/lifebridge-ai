@@ -5,7 +5,8 @@ type Variant = 'primary' | 'secondary' | 'quiet' | 'emergency';
 type Size = 'md' | 'lg';
 
 const BASE =
-  'inline-flex items-center justify-center gap-2 rounded-pill font-bold no-underline ' +
+  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-pill font-bold ' +
+  'no-underline ' +
   'transition-colors disabled:cursor-not-allowed disabled:opacity-50 select-none';
 
 const VARIANTS: Readonly<Record<Variant, string>> = {

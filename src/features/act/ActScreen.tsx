@@ -31,12 +31,14 @@ function ConflictNotice({ count }: { readonly count: number }): React.JSX.Elemen
   const t = useStrings();
   if (count === 0) return null;
   return (
-    <p className="flex flex-wrap items-center gap-2 rounded-card border-2 border-amber-line bg-amber-wash px-5 py-3 font-bold text-amber-ink">
-      <Icon name="alert" />
-      {t.conflictPending}
-      <a href="#review" className="underline underline-offset-4">
-        {t.conflictJump}
-      </a>
+    <p className="flex items-start gap-2 rounded-card border-2 border-amber-line bg-amber-wash px-5 py-3 font-bold text-amber-ink">
+      <Icon name="alert" className="mt-1 size-5 shrink-0" />
+      <span>
+        {t.conflictPending}{' '}
+        <a href="#review" className="underline underline-offset-4">
+          {t.conflictJump}
+        </a>
+      </span>
     </p>
   );
 }
@@ -91,6 +93,7 @@ export function ActScreen(props: ActScreenProps): React.JSX.Element {
             >
               {t.toHandoff}
             </Button>
+            <Resources ids={analysis.resourceIds} />
           </div>
 
           <div className="flex flex-col gap-6">
@@ -106,7 +109,6 @@ export function ActScreen(props: ActScreenProps): React.JSX.Element {
               onResolve={props.onResolve}
               onReanalyze={props.onReanalyze}
             />
-            <Resources ids={analysis.resourceIds} />
           </div>
         </div>
       )}

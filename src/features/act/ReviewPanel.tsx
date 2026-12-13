@@ -43,7 +43,7 @@ function FieldRow({
   const t = useStrings();
   const id = useId();
   const field = fields[fieldKey];
-  const multiline = fieldKey === 'incident';
+  const multiline = fieldKey !== 'peopleCount';
   const inputClass =
     'w-full rounded-xl border-2 border-sand-deep bg-ivory px-3 py-2 text-lg focus:border-teal';
 
@@ -58,11 +58,11 @@ function FieldRow({
       {multiline ? (
         <textarea
           id={id}
-          rows={2}
+          rows={1}
           value={field.value ?? ''}
           placeholder={t.unknown}
           onChange={(event) => onEdit(fieldKey, event.target.value)}
-          className={inputClass}
+          className={`${inputClass} field-sizing-content resize-none`}
         />
       ) : (
         <input
@@ -108,7 +108,7 @@ function ContradictionSpotlight({
             key={`${option.source}-${option.value}`}
             className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-paper p-3"
           >
-            <span className="flex flex-col gap-1">
+            <span className="flex flex-col items-start gap-1">
               <span className="font-bold">{option.value}</span>
               <SourceTag source={option.source} />
             </span>
