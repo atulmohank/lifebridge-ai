@@ -64,3 +64,26 @@ describe('scrubPhoneNumbers edge cases', () => {
     expect(scrubPhoneNumbers('Date 2026.12.13')).toBe('Date 2026.12.13');
   });
 });
+
+describe('scrubPhoneNumbers: every candidate judged in its original context', () => {
+  const R = REMOVED_NUMBER;
+  it.each([
+    ['Call 112 - 1091', `Call 112 - ${R}`],
+    ['Call 112-1091', `Call 112-${R}`],
+    ['Call 112 / 1091', `Call 112 / ${R}`],
+    ['Call 112 – 1091', `Call 112 – ${R}`],
+    ['Call 112 — 1091', `Call 112 — ${R}`],
+    ['कॉल ११२ - १०९१', `कॉल ११२ - ${R}`],
+    ['Call 112 (24x7)', 'Call 112 (24x7)'],
+    ['A 100-year-old needs help', 'A 100-year-old needs help'],
+    ['A 102 year old man, call 108', `A 102 year old man, call ${R}`],
+    ['Call 102, a 5-year-old is hurt', `Call ${R}, a 5-year-old is hurt`],
+    ['100 metres; 102 people', '100 metres; 102 people'],
+    ['१०० मीटर; १०२ लोग', '१०० मीटर; १०२ लोग'],
+    ['Seen 13-12-2026 near gate 4', 'Seen 13-12-2026 near gate 4'],
+    ['Call +91 98765 43210 years', `Call ${R} years`],
+    ['Toll free 1800-123-4567 or 112', `Toll free ${R} or 112`],
+  ])('%s', (input, expected) => {
+    expect(scrubPhoneNumbers(input)).toBe(expected);
+  });
+});

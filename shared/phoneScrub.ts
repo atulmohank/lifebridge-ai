@@ -35,9 +35,9 @@ const QUANTITY_WORDS: ReadonlySet<string> = new Set(
     .split(','),
 );
 
-/** First word after the number, lower-cased, without trailing punctuation. */
+/** First word after the number ("100-year-old" → "year"), lower-cased, without punctuation. */
 function nextWord(after: string): string {
-  const word = after.trimStart().split(/\s/)[0] ?? '';
+  const word = after.replace(/^[\s\-–]+/u, '').split(/[\s\-–]/u)[0] ?? '';
   return word.replace(/[^\p{L}\p{M}%]/gu, '').toLowerCase();
 }
 
@@ -64,8 +64,9 @@ function isQuantity(after: string): boolean {
 
 function looksLikePhone(digits: string, before: string, after: string): boolean {
   if (digits.length >= 7) return true;
-  if (digits.length < 3) return false;
-  if (UNVERIFIED_SERVICE_CODES.has(digits) && !isQuantity(after)) return true;
+  // A short number followed by a unit or count word is a quantity, even near a calling word.
+  if (digits.length < 3 || isQuantity(after)) return false;
+  if (UNVERIFIED_SERVICE_CODES.has(digits)) return true;
   return CALL_CONTEXT.test(before) || CALL_CONTEXT.test(after);
 }
 
@@ -73,10 +74,10 @@ function scrubMatch(match: string, before: string, after: string): string {
   if (DATE_PATTERN.test(toAsciiDigits(match))) return match;
   const lead = LEADING_BLOCK.exec(match)?.[0] ?? '';
   const rest = match.slice(lead.length);
-  // A verified number followed by something else ("112 (24x7)", "112 or 98765 43210"):
-  // keep the number and judge the remainder on its own.
+  // A verified number followed by something else ("112 (24x7)", "112 - 1091"): keep the
+  // number and judge the remainder in the same surrounding text, so "Call" still counts.
   if (rest !== '' && VERIFIED_NUMBERS.has(digitsOf(lead))) {
-    return lead + scrubPhoneNumbers(rest);
+    return lead + scrubWithin(rest, before + lead, after);
   }
   const digits = digitsOf(match);
   if (!looksLikePhone(digits, before, after)) return match;
@@ -90,9 +91,14 @@ function scrubMatch(match: string, before: string, after: string): string {
  * quantities ("3 people", "200 metres") survive. Devanagari digits are handled too.
  */
 export function scrubPhoneNumbers(text: string): string {
+  return scrubWithin(text, '', '');
+}
+
+/** Scrubs `text`, judging each candidate with the text around it plus the outer context. */
+function scrubWithin(text: string, outerBefore: string, outerAfter: string): string {
   return text.replace(NUMBER_PATTERN, (match: string, offset: number, whole: string) => {
-    const before = whole.slice(Math.max(0, offset - CONTEXT_WINDOW), offset);
-    const after = whole.slice(offset + match.length, offset + match.length + CONTEXT_WINDOW);
+    const before = (outerBefore + whole.slice(0, offset)).slice(-CONTEXT_WINDOW);
+    const after = (whole.slice(offset + match.length) + outerAfter).slice(0, CONTEXT_WINDOW);
     return scrubMatch(match, before, after);
   });
 }
