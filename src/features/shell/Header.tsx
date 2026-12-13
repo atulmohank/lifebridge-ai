@@ -21,7 +21,7 @@ export function Header({ onLanguageChange }: HeaderProps): React.JSX.Element {
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-2.5 sm:px-6">
         <p className="flex items-center gap-2 text-lg font-bold text-teal-deep">
           <BridgeMark />
-          <span className="max-[359px]:sr-only">{t.appName}</span>
+          <span className="max-[419px]:sr-only">{t.appName}</span>
         </p>
         <div className="flex items-center gap-2 sm:gap-3">
           <LinkButton href="tel:112" variant="emergency" icon="phone" ariaLabel={t.call112Long}>
