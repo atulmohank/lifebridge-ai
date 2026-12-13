@@ -11,6 +11,12 @@ const AUDIO_EXTENSIONS: Readonly<Record<string, (typeof AUDIO_TYPES)[number]>> =
   mp4: 'audio/mp4',
 };
 
+/** The file picker's accept list: every allowed audio type plus extension fallbacks. */
+export const AUDIO_ACCEPT = [
+  ...AUDIO_TYPES,
+  ...Object.keys(AUDIO_EXTENSIONS).map((extension) => `.${extension}`),
+].join(',');
+
 /** Some browsers report m4a as audio/x-m4a or leave the type empty; fall back to the extension. */
 export function audioMimeType(file: { name: string; type: string }): string {
   const base = baseMimeType(file.type);

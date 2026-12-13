@@ -2,7 +2,7 @@ import type { IncomingHttpHeaders } from 'node:http';
 
 /** Abuse protection for /api/analyze. Per-instance only; see README "Limits". */
 
-const RATE_LIMIT = { requests: 10, windowMs: 60_000, maxKeys: 5_000 } as const;
+export const RATE_LIMIT = { requests: 10, windowMs: 60_000, maxKeys: 5_000 } as const;
 
 export type RateCheck = (key: string, now?: number) => boolean;
 

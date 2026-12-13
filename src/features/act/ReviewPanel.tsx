@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import type { Contradiction, FieldKey, Fields } from '../../../shared/schema';
 import { FIELD_KEYS } from '../../../shared/schema';
+import { FIELD_MAX_CHARS, fieldTooLong } from '../../../shared/limits';
 import { Button } from '../../components/ui/Button';
 import { Card, UnverifiedNote } from '../../components/ui/Card';
 import { Icon } from '../../components/ui/Icon';
@@ -31,6 +32,12 @@ function fieldLabel(key: FieldKey, t: Strings): string {
   return labels[key];
 }
 
+/** A value the person typed or chose that is too long to send: flagged, never cut short. */
+function tooLong(key: FieldKey, fields: Fields): boolean {
+  const field = fields[key];
+  return field.source === 'user' && fieldTooLong(key, field.value ?? '');
+}
+
 function FieldRow({
   fieldKey,
   fields,
@@ -45,6 +52,12 @@ function FieldRow({
   const field = fields[fieldKey];
   const multiline = fieldKey !== 'peopleCount';
   const rows = fieldKey === 'incident' ? 3 : 2;
+  const invalid = tooLong(fieldKey, fields);
+  const errorId = `${id}-error`;
+  const validity = {
+    'aria-invalid': invalid || undefined,
+    'aria-describedby': invalid ? errorId : undefined,
+  };
   const inputClass =
     'w-full rounded-xl border-2 border-sand-deep bg-ivory px-3 py-2 text-lg focus:border-teal';
 
@@ -64,17 +77,25 @@ function FieldRow({
           placeholder={t.unknown}
           onChange={(event) => onEdit(fieldKey, event.target.value)}
           className={`${inputClass} field-sizing-content resize-none`}
+          {...validity}
         />
       ) : (
         <input
           id={id}
           type="text"
-          inputMode={fieldKey === 'peopleCount' ? 'numeric' : 'text'}
+          inputMode="numeric"
           value={field.value ?? ''}
           placeholder={t.unknown}
           onChange={(event) => onEdit(fieldKey, event.target.value)}
           className={inputClass}
+          {...validity}
         />
+      )}
+      {invalid && (
+        <p id={errorId} className="flex items-center gap-2 font-bold text-amber-ink">
+          <Icon name="alert" />
+          {t.fieldTooLong(FIELD_MAX_CHARS[fieldKey])}
+        </p>
       )}
     </div>
   );
@@ -135,6 +156,7 @@ function ContradictionSpotlight({
 export function ReviewPanel(props: ReviewPanelProps): React.JSX.Element {
   const t = useStrings();
   const { fields, missing, contradictions, resolved, outdated, busy } = props;
+  const blocked = FIELD_KEYS.some((key) => tooLong(key, fields));
 
   return (
     <Card
@@ -188,7 +210,8 @@ export function ReviewPanel(props: ReviewPanelProps): React.JSX.Element {
         <div className="rounded-2xl border-2 border-ink bg-ivory p-4">
           <p className="font-bold">{t.outdatedTitle}</p>
           <p>{props.reanalysisFailed ? t.reanalyzeFailed : t.outdatedBody}</p>
-          <Button className="mt-3" onClick={props.onReanalyze} disabled={busy}>
+          {blocked && <p className="mt-2 font-bold text-amber-ink">{t.shortenFirst}</p>}
+          <Button className="mt-3" onClick={props.onReanalyze} disabled={busy || blocked}>
             {t.reanalyze}
           </Button>
         </div>

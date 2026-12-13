@@ -7,6 +7,8 @@ import type {
   Resolution,
   UiLanguage,
 } from '../../shared/schema';
+import { FIELD_KEYS } from '../../shared/schema';
+import { fieldTooLong } from '../../shared/limits';
 import { normaliseText } from '../../shared/text';
 import { isOutdated } from './fields';
 import { DEFAULT_SHARE_OPTIONS, type ShareOptions } from './report';
@@ -236,6 +238,11 @@ function toggleDone(
 }
 
 /** Pure reducer for the whole single-page journey. */
+/** An edit too long for the API: it is flagged for the person to shorten, never cut or sent. */
+function hasOverLongEdit(edits: Corrections): boolean {
+  return FIELD_KEYS.some((key) => fieldTooLong(key, edits[key] ?? ''));
+}
+
 export function sessionReducer(session: Session, action: Action): Session {
   switch (action.type) {
     case 'setLanguage':
@@ -253,7 +260,9 @@ export function sessionReducer(session: Session, action: Action): Session {
     case 'submit':
       return hasInput(session.draft) ? startRequest(session, false) : session;
     case 'reanalyze':
-      return currentAnalysis(session.analysis) ? startRequest(session, true) : session;
+      return currentAnalysis(session.analysis) && !hasOverLongEdit(session.edits)
+        ? startRequest(session, true)
+        : session;
     case 'received':
       return action.requestId === session.requestId ? received(session, action.analysis) : session;
     case 'failed':

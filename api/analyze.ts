@@ -2,8 +2,11 @@ import type { IncomingHttpHeaders } from 'node:http';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { appError } from '../shared/errors.js';
 import { createGeminiGenerator, type GenerateAnalysis } from '../server/gemini.js';
-import { clientKey, createRateLimiter, isSameOrigin } from '../server/guards.js';
+import { RATE_LIMIT, clientKey, createRateLimiter, isSameOrigin } from '../server/guards.js';
 import { errorResult, handleAnalyze, type HandlerResult } from '../server/handler.js';
+
+/** Seconds until a rate-limited client may try again: one full window. */
+const RETRY_AFTER_SECONDS = String(Math.ceil(RATE_LIMIT.windowMs / 1000));
 
 let cachedGenerator: GenerateAnalysis | null = null;
 const allowRequest = createRateLimiter();
@@ -49,7 +52,7 @@ export async function route(req: RouteRequest, res: RouteResponse): Promise<void
   const result = await safeRespond(req);
   res.setHeader('Cache-Control', 'no-store');
   if (result.status === 405) res.setHeader('Allow', 'POST');
-  if (result.status === 429) res.setHeader('Retry-After', '60');
+  if (result.status === 429) res.setHeader('Retry-After', RETRY_AFTER_SECONDS);
   if (result.status >= 500 && !result.body.ok) {
     console.error(JSON.stringify({ code: result.body.error.code, status: result.status }));
   }

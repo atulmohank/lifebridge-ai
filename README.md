@@ -190,6 +190,9 @@ photo, a voice note, a screenshot forwarded from a group that may be wrong.
 - The verified directory is national only. State numbers (such as 108 ambulances) are left out
   until they can be verified per state.
 - Voice notes are capped at 90 seconds and 1.5 MB; photos are downscaled to 1280 px.
+- The model is asked for at most 6 steps; answers with up to 8 are still accepted. Confirmed
+  facts are limited to 200 characters (location, who is affected), 400 (what happened) and 40
+  (number of people); a longer value is flagged for the person to shorten, never cut.
 - It needs a network connection for analysis. Without one, the no-AI fallback still shows
   Call 112, the person's own input and the verified contacts.
 - Nothing is stored: no accounts, no history, no localStorage. Closing the tab clears it.

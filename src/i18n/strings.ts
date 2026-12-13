@@ -104,6 +104,9 @@ const en = {
   outdatedTitle: 'Outdated',
   outdatedBody: 'You changed key details. Update the plan so every step matches them.',
   reanalyze: 'Update my plan',
+  fieldTooLong: (max: number): string =>
+    `Too long to send. Please shorten it to ${max} characters.`,
+  shortenFirst: 'Shorten the marked answer to update your plan.',
   reanalyzeFailed:
     'Could not update the plan. Your corrections are kept, but the steps above may not match them.',
   outdatedTag: 'Outdated',
@@ -256,6 +259,8 @@ const hi: Strings = {
   outdatedTitle: 'पुरानी योजना',
   outdatedBody: 'आपने मुख्य जानकारी बदली है। योजना अपडेट करें ताकि हर कदम उससे मेल खाए।',
   reanalyze: 'मेरी योजना अपडेट करें',
+  fieldTooLong: (max: number): string => `भेजने के लिए बहुत लंबा है। कृपया इसे ${max} अक्षरों तक छोटा करें।`,
+  shortenFirst: 'योजना अपडेट करने के लिए चिह्नित जवाब छोटा करें।',
   reanalyzeFailed: 'योजना अपडेट नहीं हो सकी। आपके सुधार रखे गए हैं, पर ऊपर के कदम उनसे मेल नहीं खा सकते।',
   outdatedTag: 'पुराना',
 

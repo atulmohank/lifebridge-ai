@@ -4,6 +4,7 @@ import { Icon } from '../../components/ui/Icon';
 import type { Strings } from '../../i18n/strings';
 import { useStrings } from '../../i18n/useStrings';
 import type { Attachment } from '../../lib/session';
+import { AUDIO_ACCEPT } from '../../lib/validation';
 import { formatDuration, useVoiceRecorder, type RecorderState } from '../../lib/useVoiceRecorder';
 import { LIMITS } from '../../../shared/limits';
 
@@ -107,7 +108,7 @@ export function VoiceRecorder({
           ref={fileRef}
           type="file"
           tabIndex={-1}
-          accept="audio/webm,audio/mpeg,audio/mp4,audio/x-m4a,.webm,.mp3,.m4a"
+          accept={AUDIO_ACCEPT}
           className="hidden"
           onChange={(event) => {
             const file = event.target.files?.[0];

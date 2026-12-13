@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { ERROR_CODES } from './errors.js';
-import { AUDIO_TYPES, IMAGE_TYPES, LIMITS, baseMimeType } from './limits.js';
+import { AUDIO_TYPES, FIELD_MAX_CHARS, IMAGE_TYPES, LIMITS, baseMimeType } from './limits.js';
 
 /* ----------------------------------------------------------------------------
  * Shared vocabulary
@@ -40,10 +40,10 @@ const AudioPartSchema = z.object({
 /** Facts the user typed or confirmed. They override anything the model inferred. */
 const CorrectionsSchema = z
   .object({
-    location: z.string().trim().max(200),
-    affected: z.string().trim().max(200),
-    incident: z.string().trim().max(400),
-    peopleCount: z.string().trim().max(40),
+    location: z.string().trim().max(FIELD_MAX_CHARS.location),
+    affected: z.string().trim().max(FIELD_MAX_CHARS.affected),
+    incident: z.string().trim().max(FIELD_MAX_CHARS.incident),
+    peopleCount: z.string().trim().max(FIELD_MAX_CHARS.peopleCount),
   })
   .partial();
 export type Corrections = z.infer<typeof CorrectionsSchema>;
@@ -106,7 +106,7 @@ export const AnalysisSchema = z.object({
   urgency: z.enum(URGENCY_LEVELS),
   urgencyReason: shortText,
   warnings: z.array(shortText).max(3),
-  steps: z.array(StepSchema).min(1).max(8),
+  steps: z.array(StepSchema).min(1).max(LIMITS.stepsMax),
   fields: z.object({
     location: FieldValueSchema,
     affected: FieldValueSchema,
