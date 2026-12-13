@@ -22,6 +22,35 @@ describe('requestAnalysis', () => {
     expect(result.ok).toBe(true);
   });
 
+  it("maps the platform's non-JSON error pages by status", async () => {
+    const page = (status: number) =>
+      vi.fn<typeof fetch>().mockResolvedValue(new Response('Request Entity Too Large', { status }));
+    const code = async (status: number) => {
+      const result = await requestAnalysis({ text: 'x' }, page(status));
+      return result.ok ? null : result.error.code;
+    };
+    expect(await code(413)).toBe('payload_too_large');
+    expect(await code(429)).toBe('rate_limited');
+    expect(await code(502)).toBe('model_unavailable');
+    expect(await code(504)).toBe('timeout');
+    expect(await code(200)).toBe('bad_model_output');
+  });
+
+  it('stops the request when cancelled', async () => {
+    const controller = new AbortController();
+    const hanging = vi.fn<typeof fetch>(
+      (_url, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () =>
+            reject(new DOMException('aborted', 'AbortError')),
+          );
+        }),
+    );
+    const pending = requestAnalysis({ text: 'x' }, hanging, controller.signal);
+    controller.abort();
+    expect(await pending).toMatchObject({ ok: false, error: { code: 'timeout' } });
+  });
+
   it('turns malformed responses into a typed error', async () => {
     const result = await requestAnalysis({ text: 'x' }, respond({ ok: true, analysis: {} }));
     expect(result).toMatchObject({ ok: false, error: { code: 'bad_model_output' } });

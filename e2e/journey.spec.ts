@@ -53,6 +53,7 @@ test('full journey: describe, act, resolve, hand off', async ({ page }) => {
   await page.getByRole('button', { name: 'Prepare a message for responders' }).click();
   await expect(page.getByText(/I'm reporting an incident near Sector 41 bus depot/)).toBeVisible();
   await expectAccessible(page);
+  await expectNoHorizontalScroll(page);
 
   await page.getByRole('button', { name: 'Review before sharing' }).click();
   const sheet = page.getByRole('dialog', { name: 'Review before sharing' });
@@ -78,7 +79,9 @@ test('Hindi interface and no-AI fallback', async ({ page }) => {
   await expect(page.getByText('अभी AI योजना नहीं मिल सकी')).toBeVisible();
   await expect(page.getByText('धुआँ निकल रहा है')).toBeVisible();
   await expect(page.getByRole('link', { name: '112 पर कॉल करें' }).first()).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveText(/सहायक अभी उपलब्ध नहीं है/);
   await expectAccessible(page);
+  await expectNoHorizontalScroll(page);
 });
 
 test('layout adapts: side-by-side on wide screens, stacked on phones', async ({ page }) => {
@@ -92,4 +95,37 @@ test('layout adapts: side-by-side on wide screens, stacked on phones', async ({ 
   if (!hero || !review) throw new Error('headings not found');
   const wide = (page.viewportSize()?.width ?? 0) >= 1024;
   expect(wide ? review.x > hero.x + 400 : review.y > hero.y).toBe(true);
+});
+
+test('hand-off and share sheet work by keyboard, and Escape closes the sheet', async ({ page }) => {
+  await page.goto('/');
+  await page.getByLabel('Describe the situation').fill('Fire behind the market, 3 people stuck');
+  await page.getByLabel('Describe the situation').press('Tab');
+  await page.getByRole('button', { name: 'Get my next step' }).press('Enter');
+  await page.getByRole('button', { name: 'Prepare a message for responders' }).press('Enter');
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+  await expectNoHorizontalScroll(page);
+
+  const open = page.getByRole('button', { name: 'Review before sharing' });
+  await open.focus();
+  await page.keyboard.press('Enter');
+  const sheet = page.getByRole('dialog', { name: 'Review before sharing' });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.locator(':focus')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await expect(open).toBeFocused();
+});
+
+test('a file the platform rejects as too large gets a clear, specific message', async ({
+  page,
+}) => {
+  await page.route('**/api/analyze', (route) =>
+    route.fulfill({ status: 413, contentType: 'text/plain', body: 'Request Entity Too Large' }),
+  );
+  await page.goto('/');
+  await page.getByLabel('Describe the situation').fill('Smoke in the stairwell');
+  await page.getByRole('button', { name: 'Get my next step' }).click();
+  await expect(page.getByRole('alert')).toHaveText(/That file is too large/);
+  await expect(page.getByRole('link', { name: /Call 112/ }).first()).toBeVisible();
 });

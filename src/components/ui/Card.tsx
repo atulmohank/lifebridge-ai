@@ -18,6 +18,8 @@ interface CardProps {
   readonly as?: 'section' | 'div' | 'article';
   readonly labelledBy?: string;
   readonly id?: string;
+  /** Lets in-page links (e.g. "#review") move keyboard focus here. */
+  readonly focusTarget?: boolean;
 }
 
 export function Card({
@@ -27,10 +29,12 @@ export function Card({
   as: Tag = 'div',
   labelledBy,
   id,
+  focusTarget = false,
 }: CardProps): React.JSX.Element {
   return (
     <Tag
       id={id}
+      tabIndex={focusTarget ? -1 : undefined}
       aria-labelledby={labelledBy}
       className={`rounded-card p-5 sm:p-6 ${TONES[tone]} ${className}`}
     >

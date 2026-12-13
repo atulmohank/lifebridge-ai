@@ -1,4 +1,5 @@
 import { GoogleGenAI, type Part } from '@google/genai';
+import { BLOCKED_RESPONSE } from '../shared/errors.js';
 import { LIMITS } from '../shared/limits.js';
 import type { ParsedAnalyzeRequest } from '../shared/schema.js';
 import { ANALYSIS_JSON_SCHEMA, SYSTEM_INSTRUCTION, buildUserPrompt } from './prompt.js';
@@ -31,6 +32,14 @@ export function createGeminiGenerator(apiKey: string, model = DEFAULT_MODEL): Ge
         httpOptions: { timeout: LIMITS.requestTimeoutMs },
       },
     });
-    return response.text ?? '';
+    const text = response.text ?? '';
+    if (text.trim() === '') {
+      // Safety block (promptFeedback.blockReason / finishReason SAFETY) or an empty candidate:
+      // asking again gives the same answer, so this is a permanent error.
+      const blocked = new Error('Model returned no text');
+      blocked.name = BLOCKED_RESPONSE;
+      throw blocked;
+    }
+    return text;
   };
 }

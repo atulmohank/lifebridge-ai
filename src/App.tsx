@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { useStrings, LanguageContext } from './i18n/useStrings';
 import { requestAnalysis } from './lib/api';
 import { effectiveFields, isOutdated } from './lib/fields';
@@ -39,15 +39,22 @@ type Dispatch = (action: Action) => void;
 /**
  * Wraps dispatch: when an action starts a request, the request is built from the next state
  * and its result is dispatched with the same id, so stale responses are ignored by the reducer.
+ * Starting over or sending a new request cancels the one in flight.
  */
 function useSessionWithRequests(): [Session, Dispatch] {
   const [session, dispatch] = useReducer(sessionReducer, 'en', initialSession);
+  const inFlight = useRef<AbortController | null>(null);
   const run = useCallback((action: Action, current: Session): void => {
     dispatch(action);
     const next = sessionReducer(current, action);
-    if (next.analysis.status !== 'loading' || next.requestId === current.requestId) return;
+    const startsRequest =
+      next.analysis.status === 'loading' && next.requestId !== current.requestId;
+    if (action.type === 'reset' || startsRequest) inFlight.current?.abort();
+    if (!startsRequest) return;
+    const controller = new AbortController();
+    inFlight.current = controller;
     const { requestId } = next;
-    void requestAnalysis(toRequest(next)).then((response) =>
+    void requestAnalysis(toRequest(next), fetch, controller.signal).then((response) =>
       dispatch(
         response.ok
           ? { type: 'received', requestId, analysis: response.analysis }
@@ -63,18 +70,26 @@ export default function App(): React.JSX.Element {
   const [shareOpen, setShareOpen] = useState(false);
   const [shareOptions, setShareOptions] = useState(DEFAULT_SHARE_OPTIONS);
   const mainRef = useRef<HTMLElement>(null);
+  const shownPhase = useRef(session.phase);
 
   useEffect(() => {
     document.documentElement.lang = session.language;
   }, [session.language]);
 
+  // Move focus to the new screen's heading only when the screen changes, not on first load.
   useEffect(() => {
+    if (shownPhase.current === session.phase) return;
+    shownPhase.current = session.phase;
     mainRef.current?.querySelector('h1')?.focus();
     window.scrollTo({ top: 0 });
   }, [session.phase]);
 
   const analysis = currentAnalysis(session.analysis);
-  const reportInput = reportInputFor(session);
+  const reportInput = useMemo(() => reportInputFor(session), [session]);
+  const report = useMemo(
+    () => (reportInput ? buildReport(reportInput, shareOptions) : ''),
+    [reportInput, shareOptions],
+  );
 
   return (
     <LanguageContext.Provider value={session.language}>
@@ -135,13 +150,11 @@ export default function App(): React.JSX.Element {
             onClose={() => setShareOpen(false)}
             options={shareOptions}
             onOptions={setShareOptions}
-            report={buildReport(reportInput, shareOptions)}
+            report={report}
             hasNames={reportInput.analysis.identifyingNames.length > 0}
             hasLocation={reportInput.fields.location.value !== null}
           />
-          <pre className="print-only hidden font-sans text-base whitespace-pre-wrap">
-            {buildReport(reportInput, shareOptions)}
-          </pre>
+          <pre className="print-only hidden font-sans text-base whitespace-pre-wrap">{report}</pre>
         </>
       )}
     </LanguageContext.Provider>

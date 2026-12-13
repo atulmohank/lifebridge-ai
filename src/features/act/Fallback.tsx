@@ -18,7 +18,7 @@ export function Fallback({ error, onRetry, onEdit }: FallbackProps): React.JSX.E
         {t.fallbackTitle}
       </h2>
       <p role="alert" className="text-lg">
-        {error.message}
+        {t.errorMessages[error.code]}
       </p>
       <p className="text-lg font-bold">{t.fallbackLead}</p>
       <div className="flex flex-wrap gap-3">

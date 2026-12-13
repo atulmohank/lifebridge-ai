@@ -1,3 +1,4 @@
+import { ERROR_MESSAGES_EN } from '../../shared/errors';
 import type { UiLanguage, Urgency } from '../../shared/schema';
 
 const en = {
@@ -140,6 +141,7 @@ const en = {
   notDispatched: 'This app does not contact emergency services. Call 112 yourself.',
 
   fallbackTitle: 'We could not get an AI plan right now',
+  errorMessages: ERROR_MESSAGES_EN,
   fallbackLead: 'You can still act. If anyone is in danger, call 112 now.',
   retry: 'Try again',
   editDescription: 'Edit my description',
@@ -289,6 +291,22 @@ const hi: Strings = {
   notDispatched: 'यह ऐप आपातकालीन सेवाओं से संपर्क नहीं करता। 112 पर ख़ुद कॉल करें।',
 
   fallbackTitle: 'अभी AI योजना नहीं मिल सकी',
+  errorMessages: {
+    invalid_request: 'कुछ शब्द, एक फ़ोटो या वॉइस नोट जोड़ें, फिर दोबारा कोशिश करें।',
+    unsupported_media: 'JPG, PNG या WebP फ़ोटो, या WebM, MP3 या M4A वॉइस नोट इस्तेमाल करें।',
+    payload_too_large: 'फ़ाइल बहुत बड़ी है। छोटा वॉइस नोट या छोटी फ़ोटो इस्तेमाल करें।',
+    rate_limited: 'सहायक अभी व्यस्त है। थोड़ी देर में दोबारा कोशिश करें।',
+    timeout: 'सहायक ने जवाब देने में बहुत समय लिया। दोबारा कोशिश करें।',
+    model_unavailable: 'सहायक अभी उपलब्ध नहीं है। थोड़ी देर में कोशिश करें।',
+    bad_model_output: 'सहायक का जवाब साफ़ नहीं था। दोबारा कोशिश करें।',
+    model_blocked:
+      'सहायक इसका जवाब नहीं दे सका। इसे दूसरे शब्दों में लिखें, या किसी की जान खतरे में हो तो 112 पर कॉल करें।',
+    server_misconfigured: 'इस साइट पर सहायक अभी उपलब्ध नहीं है।',
+    network: 'सहायक से संपर्क नहीं हो सका। अपना इंटरनेट जाँचें और दोबारा कोशिश करें।',
+    method_not_allowed: 'कुछ गड़बड़ हुई। दोबारा कोशिश करें।',
+    forbidden: 'कुछ गड़बड़ हुई। पेज दोबारा लोड करके कोशिश करें।',
+    unknown: 'कुछ गड़बड़ हुई। दोबारा कोशिश करें।',
+  },
   fallbackLead: 'आप फिर भी कदम उठा सकते हैं। अगर किसी की जान को ख़तरा है, तो अभी 112 पर कॉल करें।',
   retry: 'फिर से कोशिश करें',
   editDescription: 'अपना विवरण बदलें',

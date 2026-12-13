@@ -44,6 +44,7 @@ function FieldRow({
   const id = useId();
   const field = fields[fieldKey];
   const multiline = fieldKey !== 'peopleCount';
+  const rows = fieldKey === 'incident' ? 3 : 2;
   const inputClass =
     'w-full rounded-xl border-2 border-sand-deep bg-ivory px-3 py-2 text-lg focus:border-teal';
 
@@ -58,7 +59,7 @@ function FieldRow({
       {multiline ? (
         <textarea
           id={id}
-          rows={1}
+          rows={rows}
           value={field.value ?? ''}
           placeholder={t.unknown}
           onChange={(event) => onEdit(fieldKey, event.target.value)}
@@ -97,15 +98,19 @@ function ContradictionSpotlight({
         resolved ? 'border-teal-line bg-teal-wash' : 'border-amber-line bg-amber-wash'
       }`}
     >
-      <p className="flex items-center gap-2 font-bold text-amber-ink">
+      <p
+        className={`flex items-center gap-2 font-bold ${
+          resolved ? 'text-teal-deep' : 'text-amber-ink'
+        }`}
+      >
         <Icon name={resolved ? 'check' : 'alert'} />
         {resolved ? t.conflictResolved : t.conflictTitle}
       </p>
       <p className="mt-1">{contradiction.summary}</p>
       <ul className="mt-3 flex flex-col gap-2">
-        {contradiction.options.map((option) => (
+        {contradiction.options.map((option, optionIndex) => (
           <li
-            key={`${option.source}-${option.value}`}
+            key={`${optionIndex}-${option.value}`}
             className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-paper p-3"
           >
             <span className="flex flex-col items-start gap-1">
@@ -114,6 +119,7 @@ function ContradictionSpotlight({
             </span>
             <Button
               variant="secondary"
+              ariaLabel={`${t.conflictUseThis}: ${option.value}`}
               onClick={() => onResolve(index, contradiction.field, option.value)}
             >
               {t.conflictUseThis}
@@ -136,6 +142,7 @@ export function ReviewPanel(props: ReviewPanelProps): React.JSX.Element {
       tone="ai"
       labelledBy="review-title"
       id="review"
+      focusTarget
       className="flex flex-col gap-5"
     >
       <div>
@@ -147,7 +154,7 @@ export function ReviewPanel(props: ReviewPanelProps): React.JSX.Element {
 
       {contradictions.map((contradiction, index) => (
         <ContradictionSpotlight
-          key={contradiction.summary}
+          key={`${index}-${contradiction.summary}`}
           contradiction={contradiction}
           index={index}
           resolved={resolved.includes(index)}
@@ -165,9 +172,9 @@ export function ReviewPanel(props: ReviewPanelProps): React.JSX.Element {
         <div>
           <h3 className="font-bold">{t.missingTitle}</h3>
           <ul className="mt-2 flex flex-wrap gap-2">
-            {missing.map((item) => (
+            {missing.map((item, index) => (
               <li
-                key={item}
+                key={`${index}-${item}`}
                 className="rounded-pill border-2 border-dashed border-sand-deep px-3 py-1 text-base"
               >
                 {item}

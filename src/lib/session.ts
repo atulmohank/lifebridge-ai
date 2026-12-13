@@ -24,7 +24,12 @@ export interface Draft {
 /** Request/result lifecycle. `partial` = a re-analysis failed but the earlier plan is kept. */
 export type AnalysisState =
   | { readonly status: 'idle' }
-  | { readonly status: 'loading'; readonly previous: Analysis | null }
+  | {
+      readonly status: 'loading';
+      readonly previous: Analysis | null;
+      /** Corrections sent with this request; edits made while waiting are not in it. */
+      readonly sent: Corrections;
+    }
   | { readonly status: 'success'; readonly analysis: Analysis }
   | { readonly status: 'partial'; readonly analysis: Analysis; readonly error: ApiError }
   | { readonly status: 'error'; readonly error: ApiError };
@@ -42,6 +47,8 @@ export interface Session {
   readonly applied: Corrections;
   /** Indexes of contradictions the person resolved in the current analysis. */
   readonly resolved: readonly number[];
+  /** Values picked for contradictions that are not about one field ("other"). */
+  readonly otherChoices: readonly string[];
   /** Steps the person marked done (index → time), kept in memory only. */
   readonly stepsDone: Readonly<Record<number, string>>;
   /** Increments per request so late responses from older requests are ignored. */
@@ -81,6 +88,7 @@ export function initialSession(language: UiLanguage = 'en'): Session {
     edits: {},
     applied: {},
     resolved: [],
+    otherChoices: [],
     stepsDone: {},
     requestId: 0,
   };
@@ -108,12 +116,26 @@ function withDraft(session: Session, draft: Partial<Draft>): Session {
   return { ...session, draft: { ...session.draft, ...draft } };
 }
 
+const normalise = (value: string): string => value.trim().toLowerCase();
+
+/** "Other" contradictions the person already settled stay settled after a re-analysis. */
+function stillResolved(analysis: Analysis, otherChoices: readonly string[]): number[] {
+  const chosen = new Set(otherChoices.map(normalise));
+  return analysis.contradictions.flatMap((contradiction, index) =>
+    contradiction.field === 'other' &&
+    contradiction.options.some((option) => chosen.has(normalise(option.value)))
+      ? [index]
+      : [],
+  );
+}
+
 function received(session: Session, analysis: Analysis): Session {
+  const sent = session.analysis.status === 'loading' ? session.analysis.sent : session.edits;
   return {
     ...session,
     analysis: { status: 'success', analysis },
-    applied: session.edits,
-    resolved: [],
+    applied: sent,
+    resolved: stillResolved(analysis, session.otherChoices),
     stepsDone: {},
   };
 }
@@ -129,13 +151,19 @@ function failed(session: Session, error: ApiError): Session {
 }
 
 function startRequest(session: Session, keepEdits: boolean): Session {
+  const edits = keepEdits ? session.edits : {};
   return {
     ...session,
     phase: 'act',
-    analysis: { status: 'loading', previous: keepEdits ? currentAnalysis(session.analysis) : null },
-    edits: keepEdits ? session.edits : {},
+    analysis: {
+      status: 'loading',
+      previous: keepEdits ? currentAnalysis(session.analysis) : null,
+      sent: edits,
+    },
+    edits,
     applied: keepEdits ? session.applied : {},
     resolved: keepEdits ? session.resolved : [],
+    otherChoices: keepEdits ? session.otherChoices : [],
     requestId: session.requestId + 1,
   };
 }
@@ -149,7 +177,9 @@ function resolveConflict(
   const resolved = session.resolved.includes(action.index)
     ? session.resolved
     : [...session.resolved, action.index];
-  return { ...session, edits, resolved };
+  const otherChoices =
+    action.key === 'other' ? [...session.otherChoices, action.value] : session.otherChoices;
+  return { ...session, edits, resolved, otherChoices };
 }
 
 function toggleDone(
@@ -201,10 +231,13 @@ function media(attachment: Attachment | null): { mimeType: string; data: string 
   return attachment ? { mimeType: attachment.mimeType, data: attachment.data } : undefined;
 }
 
-/** The API request for the current session: original input plus any confirmed corrections. */
+/**
+ * The API request for the current session: original input plus every field the person
+ * touched. A cleared field is sent as an empty string, meaning "confirmed unknown".
+ */
 export function toRequest(session: Session): AnalyzeRequest {
   const corrections = Object.fromEntries(
-    Object.entries(session.edits).filter(([, value]) => value.trim() !== ''),
+    Object.entries(session.edits).map(([key, value]) => [key, value.trim()]),
   );
   return {
     text: session.draft.text,

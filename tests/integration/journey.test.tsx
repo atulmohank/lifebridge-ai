@@ -61,7 +61,7 @@ describe('act screen', () => {
     );
     const user = await startAnalysis('Smoke in the stairwell');
     expect(await screen.findByText('We could not get an AI plan right now')).toBeInTheDocument();
-    expect(screen.getByRole('alert')).toHaveTextContent('Took too long.');
+    expect(screen.getByRole('alert')).toHaveTextContent('The assistant took too long to answer.');
     expect(screen.getByText('Smoke in the stairwell')).toBeInTheDocument();
     expect(screen.getByText('Verified emergency contacts')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Try again' }));

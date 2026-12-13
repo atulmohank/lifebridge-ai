@@ -39,6 +39,8 @@ interface ButtonProps extends CommonProps {
   readonly disabled?: boolean;
   readonly ariaPressed?: boolean;
   readonly ariaDescribedBy?: string;
+  /** Only when the visible text needs context; it must start with the visible text. */
+  readonly ariaLabel?: string;
 }
 
 export function Button({
@@ -52,10 +54,12 @@ export function Button({
   disabled = false,
   ariaPressed,
   ariaDescribedBy,
+  ariaLabel,
 }: ButtonProps): React.JSX.Element {
   return (
     <button
       type={type}
+      aria-label={ariaLabel}
       onClick={onClick}
       disabled={disabled}
       aria-pressed={ariaPressed}

@@ -1,4 +1,10 @@
-import { appError, classifyError, type AppError, type ErrorCode } from '../shared/errors.js';
+import {
+  ERROR_MESSAGES_EN,
+  appError,
+  classifyError,
+  type AppError,
+  type ErrorCode,
+} from '../shared/errors.js';
 import { LIMITS, base64ByteLength } from '../shared/limits.js';
 import { scrubPhoneNumbers } from '../shared/phoneScrub.js';
 import { resolveResourceIds } from '../shared/resources.js';
@@ -18,26 +24,16 @@ export interface HandlerResult {
   readonly body: AnalyzeResponse;
 }
 
-/** User-facing messages: plain, actionable, never echo internals. */
-const MESSAGES: Readonly<Record<ErrorCode, string>> = {
-  invalid_request: 'Add a few words, a photo or a voice note, then try again.',
-  unsupported_media: 'Use a JPG, PNG or WebP photo, or a WebM, MP3 or M4A voice note.',
-  payload_too_large: 'That file is too large. Use a shorter voice note or a smaller photo.',
-  rate_limited: 'The assistant is busy right now. Try again in a moment.',
-  timeout: 'The assistant took too long to answer. Try again.',
-  model_unavailable: 'The assistant is unavailable right now. Try again shortly.',
-  bad_model_output: 'The assistant returned an unclear answer. Try again.',
-  server_misconfigured: 'The assistant is not available on this site right now.',
-  network: 'Could not reach the assistant. Check your connection and try again.',
-  unknown: 'Something went wrong. Try again.',
-};
-
 export function errorResult(error: AppError): HandlerResult {
   return {
     status: error.httpStatus,
     body: {
       ok: false,
-      error: { code: error.code, retryable: error.retryable, message: MESSAGES[error.code] },
+      error: {
+        code: error.code,
+        retryable: error.retryable,
+        message: ERROR_MESSAGES_EN[error.code],
+      },
     },
   };
 }
@@ -61,6 +57,22 @@ const scrubBilingual = (b: Analysis['callScript']): Analysis['callScript'] => ({
   hi: scrubPhoneNumbers(b.hi),
 });
 
+const scrubNullable = (text: string | null): string | null =>
+  text === null ? null : scrubPhoneNumbers(text);
+
+type Field = Analysis['fields']['location'];
+
+const scrubField = (field: Field): Field => ({ ...field, value: scrubNullable(field.value) });
+
+function scrubFields(fields: Analysis['fields']): Analysis['fields'] {
+  return {
+    location: scrubField(fields.location),
+    affected: scrubField(fields.affected),
+    incident: scrubField(fields.incident),
+    peopleCount: scrubField(fields.peopleCount),
+  };
+}
+
 /** Safety pass: verified resource ids only, and no unverified numbers anywhere in prose. */
 export function sanitizeAnalysis(analysis: Analysis): Analysis {
   return {
@@ -72,19 +84,29 @@ export function sanitizeAnalysis(analysis: Analysis): Analysis {
     callScript: scrubBilingual(analysis.callScript),
     report: scrubBilingual(analysis.report),
     heard: analysis.heard === null ? null : scrubPhoneNumbers(analysis.heard),
+    fields: scrubFields(analysis.fields),
+    generalArea: scrubNullable(analysis.generalArea),
+    missingDetails: analysis.missingDetails.map(scrubPhoneNumbers),
+    contradictions: analysis.contradictions.map((c) => ({
+      ...c,
+      summary: scrubPhoneNumbers(c.summary),
+      options: c.options.map((o) => ({ ...o, value: scrubPhoneNumbers(o.value) })),
+    })),
+    identifyingNames: analysis.identifyingNames.map(scrubPhoneNumbers),
   };
 }
 
 /**
  * Facts the person confirmed always win, whatever the model says: their values replace the
- * model's fields, and contradictions about those fields are dropped as resolved.
+ * model's fields (an empty value means they cleared it: "unknown"), and contradictions about
+ * those fields are dropped as resolved.
  */
 export function applyCorrections(analysis: Analysis, corrections: Corrections = {}): Analysis {
-  const confirmed = FIELD_KEYS.filter((key) => (corrections[key] ?? '').trim() !== '');
+  const confirmed = FIELD_KEYS.filter((key) => corrections[key] !== undefined);
   if (confirmed.length === 0) return analysis;
   const fields = { ...analysis.fields };
   for (const key of confirmed) {
-    fields[key] = { value: (corrections[key] ?? '').trim(), source: 'user' };
+    fields[key] = { value: (corrections[key] ?? '').trim() || null, source: 'user' };
   }
   const contradictions = analysis.contradictions.filter(
     (c) => c.field === 'other' || !confirmed.includes(c.field),
@@ -110,14 +132,25 @@ async function attempt(
 
 const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** One call, plus a single retry for transient failures (503, timeouts, malformed output). */
+/**
+ * Errors worth one immediate server-side retry. Not rate limits (would make it worse), not
+ * timeouts (a second 12 s wait would blow the time budget) and not blocked answers.
+ */
+const AUTO_RETRY: ReadonlySet<ErrorCode> = new Set([
+  'model_unavailable',
+  'bad_model_output',
+  'network',
+  'unknown',
+]);
+
+/** One call, plus a single retry for transient failures (503, malformed output). */
 async function generateWithRetry(
   request: ParsedAnalyzeRequest,
   generate: GenerateAnalysis,
   retryDelayMs: number,
 ): Promise<Attempt> {
   const first = await attempt(request, generate);
-  if (first.ok || !first.error.retryable || first.error.code === 'rate_limited') return first;
+  if (first.ok || !AUTO_RETRY.has(first.error.code)) return first;
   await wait(retryDelayMs);
   return attempt(request, generate);
 }

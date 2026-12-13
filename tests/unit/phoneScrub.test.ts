@@ -27,3 +27,40 @@ describe('scrubPhoneNumbers', () => {
     expect(scrubPhoneNumbers(text)).toBe(text);
   });
 });
+
+describe('scrubPhoneNumbers edge cases', () => {
+  it('keeps a verified number followed by bracketed text intact', () => {
+    expect(scrubPhoneNumbers('Call 112 (24x7) now')).toBe('Call 112 (24x7) now');
+    expect(scrubPhoneNumbers('Dial 1930 (cyber fraud)')).toBe('Dial 1930 (cyber fraud)');
+  });
+
+  it('still removes an unverified number that follows a verified one', () => {
+    expect(scrubPhoneNumbers('Call 112 or 98765 43210')).toBe(`Call 112 or ${REMOVED_NUMBER}`);
+  });
+
+  it('handles Devanagari digits', () => {
+    expect(scrubPhoneNumbers('१०८ पर कॉल करें')).toBe(`${REMOVED_NUMBER} पर कॉल करें`);
+    expect(scrubPhoneNumbers('११२ पर कॉल करें')).toBe('११२ पर कॉल करें');
+    expect(scrubPhoneNumbers('नंबर ९८७६५ ४३२१०')).toBe(`नंबर ${REMOVED_NUMBER}`);
+  });
+
+  it('always removes unverified service codes, but not quantities', () => {
+    expect(scrubPhoneNumbers('Get an ambulance via 108.')).toBe(
+      `Get an ambulance via ${REMOVED_NUMBER}.`,
+    );
+    expect(scrubPhoneNumbers('Try 100 or 101 too')).toBe(
+      `Try ${REMOVED_NUMBER} or ${REMOVED_NUMBER} too`,
+    );
+    expect(scrubPhoneNumbers('About 100 metres away, 102 people')).toBe(
+      'About 100 metres away, 102 people',
+    );
+    expect(scrubPhoneNumbers('लगभग 100 लोग')).toBe('लगभग 100 लोग');
+  });
+
+  it('does not treat dates as phone numbers', () => {
+    expect(scrubPhoneNumbers('Seen on 13-12-2026 at the depot')).toBe(
+      'Seen on 13-12-2026 at the depot',
+    );
+    expect(scrubPhoneNumbers('Date 2026.12.13')).toBe('Date 2026.12.13');
+  });
+});

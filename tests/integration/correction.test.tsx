@@ -27,7 +27,7 @@ describe('correction and re-analysis', () => {
     // Resolve the contradiction by picking the forwarded message's location.
     const option = screen.getByText('Sector 41 bus depot').closest('li');
     if (!option) throw new Error('option missing');
-    await user.click(within(option).getByRole('button', { name: 'Use this' }));
+    await user.click(within(option).getByRole('button', { name: /^Use this: / }));
 
     expect(screen.getAllByText('Outdated').length).toBeGreaterThan(0);
     expect(screen.getByLabelText('Location')).toHaveValue('Sector 41 bus depot');
@@ -66,5 +66,75 @@ describe('correction and re-analysis', () => {
 
     await user.click(screen.getByRole('button', { name: 'Prepare a message for responders' }));
     expect(await screen.findByText(/Number of people affected: 5\./)).toBeInTheDocument();
+  });
+});
+
+describe('corrections edge cases', () => {
+  it('keeps an edit made while the update is in flight marked as not yet applied', async () => {
+    const api = mockApi({ ok: true, analysis: first });
+    let release: ((response: Response) => void) | undefined;
+    api.mockImplementationOnce(
+      () =>
+        new Promise<Response>((resolve) => {
+          release = resolve;
+        }),
+    );
+    const user = await startAnalysis();
+    await screen.findByText(first.steps[0]?.text ?? '');
+
+    const count = screen.getByLabelText('Number of people');
+    await user.clear(count);
+    await user.type(count, '4');
+    await user.click(screen.getByRole('button', { name: 'Update my plan' }));
+
+    // While waiting, the person changes the number again.
+    await user.clear(screen.getByLabelText('Number of people'));
+    await user.type(screen.getByLabelText('Number of people'), '6');
+    const updated = makeAnalysis({
+      fields: { ...first.fields, peopleCount: { value: '4', source: 'user' } },
+      steps: [{ text: 'Call 112 and say 4 people are trapped.', source: 'user' }],
+    });
+    release?.(new Response(JSON.stringify({ ok: true, analysis: updated })));
+    await screen.findByText('Call 112 and say 4 people are trapped.');
+
+    expect(requestBody(api, 1)).toMatchObject({ corrections: { peopleCount: '4' } });
+    expect(await screen.findAllByText('Outdated')).not.toHaveLength(0);
+    expect(screen.getByLabelText('Number of people')).toHaveValue('6');
+  });
+
+  it('sends a cleared field as a confirmed unknown', async () => {
+    const api = mockApi({ ok: true, analysis: first }, { ok: true, analysis: first });
+    const user = await startAnalysis();
+    await screen.findByText(first.steps[0]?.text ?? '');
+
+    await user.clear(screen.getByLabelText('Who is affected'));
+    await user.click(screen.getByRole('button', { name: 'Update my plan' }));
+    await vi.waitFor(() => expect(api).toHaveBeenCalledTimes(2));
+    expect(requestBody(api, 1)).toMatchObject({ corrections: { affected: '' } });
+  });
+
+  it('keeps an "other" contradiction resolved after re-analysis', async () => {
+    const timeConflict = {
+      field: 'other' as const,
+      summary: 'The time differs',
+      options: [
+        { value: 'Just now', source: 'text' as const },
+        { value: 'Yesterday evening', source: 'image' as const },
+      ],
+    };
+    const withOther = makeAnalysis({ contradictions: [timeConflict] });
+    mockApi({ ok: true, analysis: withOther }, { ok: true, analysis: withOther });
+    const user = await startAnalysis();
+    await screen.findByText('The time differs');
+
+    await user.click(screen.getByRole('button', { name: 'Use this: Just now' }));
+    expect(screen.getByText('Resolved')).toBeInTheDocument();
+
+    const count = screen.getByLabelText('Number of people');
+    await user.clear(count);
+    await user.type(count, '2');
+    await user.click(screen.getByRole('button', { name: 'Update my plan' }));
+    await vi.waitFor(() => expect(screen.queryByText('Outdated')).not.toBeInTheDocument());
+    expect(screen.getByText('Resolved')).toBeInTheDocument();
   });
 });
