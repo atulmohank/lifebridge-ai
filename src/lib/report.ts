@@ -51,6 +51,7 @@ const LABELS = {
     missing: 'Not yet known',
     summary: 'Summary',
     summaryWithheld: 'left out to protect privacy',
+    summaryStale: 'made before your location correction; update the plan to include it',
     steps: 'Suggested first steps',
     taken: 'Actions already taken',
     callback: 'Callback number',
@@ -72,6 +73,7 @@ const LABELS = {
     missing: 'अभी पता नहीं',
     summary: 'सारांश',
     summaryWithheld: 'निजता के लिए छोड़ा गया',
+    summaryStale: 'जगह के सुधार से पहले बना था; इसे शामिल करने के लिए योजना अपडेट करें',
     steps: 'सुझाए गए पहले कदम',
     taken: 'अब तक उठाए गए कदम',
     callback: 'कॉलबैक नंबर',
@@ -150,6 +152,17 @@ function privacyFiltered(options: ShareOptions): boolean {
   return options.excludeNames || options.excludeLocation;
 }
 
+/** The location changed after the analysis was made, so its prose may describe the old place. */
+function locationIsStale(input: ReportInput): boolean {
+  return staleTerms(input).length > 0;
+}
+
+function summaryText(input: ReportInput, options: ShareOptions, lang: UiLanguage): string {
+  if (privacyFiltered(options)) return LABELS[lang].summaryWithheld;
+  if (locationIsStale(input)) return LABELS[lang].summaryStale;
+  return input.analysis.report[lang];
+}
+
 function joinMissing(missing: readonly string[], lang: UiLanguage): string {
   return missing.join(lang === 'hi' ? ', ' : '; ');
 }
@@ -196,7 +209,11 @@ export function buildCallScript(
     place: locationText(input, options, lang),
     people: input.fields.peopleCount.value,
     missing: currentProse(joinMissing(input.analysis.missingDetails, lang), input, options, lang),
-    situation: currentProse(input.analysis.callScript[lang], input, options, lang),
+    // The model's sentence may name the old place in a form exact matching cannot find
+    // ("Neem Chowk" for "गली नंबर 3, नीम चौक"), so the person's own incident field is used.
+    situation: locationIsStale(input)
+      ? (input.fields.incident.value ?? '')
+      : input.analysis.callScript[lang],
     helpingOther: input.helpingOther,
   };
   const parts = lang === 'en' ? englishScript(facts) : hindiScript(facts);
@@ -222,7 +239,7 @@ function reportSection(input: ReportInput, options: ShareOptions, lang: UiLangua
     `${l.reporter}: ${input.helpingOther ? l.reporterOther : l.reporterSelf}`,
     phone ? `${l.callback}: ${phone}` : '',
     '',
-    `${l.summary}: ${privacyFiltered(options) ? l.summaryWithheld : prose(analysis.report[lang])}`,
+    `${l.summary}: ${summaryText(input, options, lang)}`,
   ].filter((line, i, all) => line !== '' || all[i - 1] !== '');
 }
 

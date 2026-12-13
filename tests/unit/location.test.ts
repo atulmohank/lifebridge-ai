@@ -89,3 +89,33 @@ describe('server: a model answer that ignores the corrected location', () => {
     expect(result.fields.location).toEqual({ value: null, source: 'user' });
   });
 });
+
+describe('prose that names the old place only in part', () => {
+  const partial = makeAnalysis({
+    fields: { ...makeAnalysis().fields, location: { value: 'गली नंबर 3, नीम चौक', source: 'text' } },
+    generalArea: 'नीम चौक',
+    callScript: {
+      en: 'An elderly woman fell at home in Neem Chowk.',
+      hi: 'नीम चौक में एक बुज़ुर्ग महिला गिर गईं।',
+    },
+    report: { en: 'A neighbour fell at Neem Chowk.', hi: 'नीम चौक में पड़ोसी गिर गईं।' },
+  });
+  const input = {
+    analysis: partial,
+    fields: effectiveFields(partial, { location: 'Sector 9 park gate' }),
+    helpingOther: true,
+    outdated: true,
+  };
+
+  it('withholds the summary and the model’s call-script sentence until the plan is updated', () => {
+    const report = buildReport(input, DEFAULT_SHARE_OPTIONS);
+    expect(report).not.toMatch(/Neem Chowk|नीम चौक/);
+    expect(report).toContain('Summary: made before your location correction');
+    for (const lang of ['en', 'hi'] as const) {
+      const script = buildCallScript(input, lang);
+      expect(script).not.toMatch(/Neem Chowk|नीम चौक/);
+      expect(script).toContain('Sector 9 park gate');
+      expect(script).toContain('Building fire with heavy smoke');
+    }
+  });
+});
