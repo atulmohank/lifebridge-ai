@@ -31,6 +31,13 @@ function summaryText(input: ReportInput, options: ShareOptions, lang: UiLanguage
   return input.analysis.report[lang];
 }
 
+/** A typed fact read out as a sentence: ends with a full stop in the script's language. */
+function asSentence(text: string, lang: UiLanguage): string {
+  const trimmed = text.trim();
+  if (trimmed === '' || /[.!?।]$/u.test(trimmed)) return trimmed;
+  return `${trimmed}${lang === 'hi' ? '।' : '.'}`;
+}
+
 function joinMissing(missing: readonly string[], lang: UiLanguage): string {
   return missing.join(lang === 'hi' ? ', ' : '; ');
 }
@@ -82,7 +89,7 @@ export function buildCallScript(
     // reviewed incident field is used instead.
     situation:
       locationIsStale(input) || factsCorrected(input)
-        ? (input.fields.incident.value ?? '')
+        ? asSentence(input.fields.incident.value ?? '', lang)
         : input.analysis.callScript[lang],
     helpingOther: input.helpingOther,
   };

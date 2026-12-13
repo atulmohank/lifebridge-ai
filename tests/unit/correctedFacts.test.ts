@@ -41,7 +41,8 @@ describe('people count corrected from 3 to 5', () => {
       expect(scripts).not.toMatch(OLD_COUNT);
       expect(scripts).toContain('Number of people affected: 5.');
       expect(scripts).toContain('प्रभावित लोगों की संख्या: 5।');
-      expect(scripts).toContain('Building fire with heavy smoke');
+      expect(scripts).toContain('Building fire with heavy smoke. Number of people affected: 5.');
+      expect(scripts).toContain('Building fire with heavy smoke। प्रभावित लोगों की संख्या: 5।');
       expect(report).toContain('Number of people: 5');
       expect(report).not.toContain('three people trapped');
       expect(report).toContain('Summary: left out because it was written before your corrections');
