@@ -42,6 +42,8 @@ export interface Session {
   readonly applied: Corrections;
   /** Indexes of contradictions the person resolved in the current analysis. */
   readonly resolved: readonly number[];
+  /** Steps the person marked done (index → time), kept in memory only. */
+  readonly stepsDone: Readonly<Record<number, string>>;
   /** Increments per request so late responses from older requests are ignored. */
   readonly requestId: number;
 }
@@ -64,6 +66,7 @@ export type Action =
       readonly key: FieldKey | 'other';
       readonly value: string;
     }
+  | { readonly type: 'toggleStepDone'; readonly index: number; readonly at: string }
   | { readonly type: 'goTo'; readonly phase: Phase }
   | { readonly type: 'reset' };
 
@@ -78,6 +81,7 @@ export function initialSession(language: UiLanguage = 'en'): Session {
     edits: {},
     applied: {},
     resolved: [],
+    stepsDone: {},
     requestId: 0,
   };
 }
@@ -110,6 +114,7 @@ function received(session: Session, analysis: Analysis): Session {
     analysis: { status: 'success', analysis },
     applied: session.edits,
     resolved: [],
+    stepsDone: {},
   };
 }
 
@@ -147,6 +152,15 @@ function resolveConflict(
   return { ...session, edits, resolved };
 }
 
+function toggleDone(
+  done: Readonly<Record<number, string>>,
+  index: number,
+  at: string,
+): Readonly<Record<number, string>> {
+  if (done[index] === undefined) return { ...done, [index]: at };
+  return Object.fromEntries(Object.entries(done).filter(([key]) => Number(key) !== index));
+}
+
 /** Pure reducer for the whole single-page journey. */
 export function sessionReducer(session: Session, action: Action): Session {
   switch (action.type) {
@@ -174,6 +188,8 @@ export function sessionReducer(session: Session, action: Action): Session {
       return { ...session, edits: { ...session.edits, [action.key]: action.value } };
     case 'resolveConflict':
       return resolveConflict(session, action);
+    case 'toggleStepDone':
+      return { ...session, stepsDone: toggleDone(session.stepsDone, action.index, action.at) };
     case 'goTo':
       return { ...session, phase: action.phase };
     case 'reset':

@@ -19,6 +19,8 @@ export interface ActScreenProps {
   readonly fields: Fields | null;
   readonly outdated: boolean;
   readonly resolved: readonly number[];
+  readonly stepsDone: Readonly<Record<number, string>>;
+  readonly onToggleDone: (index: number) => void;
   readonly onEdit: (key: FieldKey, value: string) => void;
   readonly onResolve: (index: number, key: FieldKey | 'other', value: string) => void;
   readonly onReanalyze: () => void;
@@ -77,7 +79,12 @@ export function ActScreen(props: ActScreenProps): React.JSX.Element {
               warnings={analysis.warnings}
             />
             <ConflictNotice count={unresolved} />
-            <DoThisNow steps={analysis.steps} outdated={stale} />
+            <DoThisNow
+              steps={analysis.steps}
+              outdated={stale}
+              stepsDone={props.stepsDone}
+              onToggleDone={props.onToggleDone}
+            />
             {analysis.heard && (
               <p className="rounded-card bg-paper p-4 text-ink-soft">
                 <span className="font-bold text-ink">{t.heardTitle}: </span>

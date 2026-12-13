@@ -43,6 +43,15 @@ describe('buildReport', () => {
     expect(report).toContain('1. Call 112 now');
   });
 
+  it('lists actions already taken with their times', () => {
+    const report = buildReport(
+      input({ actionsTaken: [{ text: 'Called 112', at: '14:05' }] }),
+      DEFAULT_SHARE_OPTIONS,
+    );
+    expect(report).toContain('Actions already taken / अब तक उठाए गए कदम:');
+    expect(report).toContain('- 14:05 Called 112');
+  });
+
   it('marks outdated reports', () => {
     expect(buildReport(input({ outdated: true }), DEFAULT_SHARE_OPTIONS)).toContain(
       'may not match them',

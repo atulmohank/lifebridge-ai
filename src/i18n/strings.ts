@@ -75,6 +75,10 @@ const en = {
   } satisfies Record<Urgency, string>,
   doThisNow: 'Do this now',
   seeAllSteps: (n: number) => `See all ${n} steps`,
+  markDone: 'Mark as done',
+  doneAt: (time: string) => `Done at ${time}`,
+  readAloud: 'Read the plan aloud',
+  stopReading: 'Stop reading',
   warningsTitle: 'Important',
   heardTitle: 'What we heard in your voice note',
 
@@ -221,6 +225,10 @@ const hi: Strings = {
   },
   doThisNow: 'अभी यह करें',
   seeAllSteps: (n: number) => `सभी ${n} कदम देखें`,
+  markDone: 'हो गया',
+  doneAt: (time: string) => `${time} पर हो गया`,
+  readAloud: 'योजना पढ़कर सुनाएँ',
+  stopReading: 'पढ़ना रोकें',
   warningsTitle: 'ज़रूरी',
   heardTitle: 'आपके वॉइस नोट में हमने यह सुना',
 

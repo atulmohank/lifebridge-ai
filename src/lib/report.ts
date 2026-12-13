@@ -13,11 +13,18 @@ export interface ShareOptions {
   readonly callbackPhone: string | null;
 }
 
+interface ActionTaken {
+  readonly text: string;
+  /** Local time the person marked it done, e.g. "14:05". */
+  readonly at: string;
+}
+
 export interface ReportInput {
   readonly analysis: Analysis;
   readonly fields: Fields;
   readonly helpingOther: boolean;
   readonly outdated: boolean;
+  readonly actionsTaken?: readonly ActionTaken[];
 }
 
 export const DEFAULT_SHARE_OPTIONS: ShareOptions = {
@@ -43,6 +50,7 @@ const LABELS = {
     missing: 'Not yet known',
     summary: 'Summary',
     steps: 'Suggested first steps',
+    taken: 'Actions already taken',
     callback: 'Callback number',
     reporter: 'Reported by',
     reporterOther: 'someone helping the affected person',
@@ -62,6 +70,7 @@ const LABELS = {
     missing: 'अभी पता नहीं',
     summary: 'सारांश',
     steps: 'सुझाए गए पहले कदम',
+    taken: 'अब तक उठाए गए कदम',
     callback: 'कॉलबैक नंबर',
     reporter: 'रिपोर्ट करने वाले',
     reporterOther: 'प्रभावित व्यक्ति की मदद करने वाला व्यक्ति',
@@ -200,6 +209,7 @@ export function buildReport(input: ReportInput, options: ShareOptions): string {
     '',
     `${LABELS.en.steps}:`,
     ...steps,
+    ...takenLines(input.actionsTaken ?? []),
     '',
     `— ${LABELS.hi.heading} —`,
     LABELS.hi.unverified,
@@ -213,6 +223,15 @@ export function buildReport(input: ReportInput, options: ShareOptions): string {
   const text = lines.join('\n').replace(/\n{3,}/g, '\n\n');
   const privateText = applyPrivacy(text, input, options, 'en');
   return keepCallback(scrubPhoneNumbers(privateText), options.callbackPhone);
+}
+
+function takenLines(taken: readonly ActionTaken[]): string[] {
+  if (taken.length === 0) return [];
+  return [
+    '',
+    `${LABELS.en.taken} / ${LABELS.hi.taken}:`,
+    ...taken.map((a) => `- ${a.at} ${a.text}`),
+  ];
 }
 
 /** The scrubber removes unverified numbers; the person's own callback number is restored. */

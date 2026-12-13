@@ -74,10 +74,17 @@ describe('hand off', () => {
   it('reviews before sharing and removes identifying details', async () => {
     mockApi({ ok: true, analysis: makeAnalysis() });
     const user = await startAnalysis();
-    await user.click(
-      await screen.findByRole('button', { name: 'Prepare a message for responders' }),
+    const [markFirstDone] = await screen.findAllByRole('button', { name: 'Mark as done' });
+    if (!markFirstDone) throw new Error('missing done toggle');
+    await user.click(markFirstDone);
+    expect(screen.getByRole('button', { name: /^Done at \d\d:\d\d$/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
     );
+    await user.click(screen.getByRole('button', { name: 'Prepare a message for responders' }));
     expect(screen.getByRole('heading', { name: 'What to say on the call' })).toBeInTheDocument();
+    const reportCard = screen.getByRole('region', { name: 'Report to share' });
+    expect(within(reportCard).getByText(/Actions already taken/)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Review before sharing' }));
     const sheet = screen.getByRole('dialog', { name: 'Review before sharing' });

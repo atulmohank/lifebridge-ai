@@ -90,6 +90,21 @@ describe('sessionReducer', () => {
     expect(sessionReducer(initialSession(), { type: 'reanalyze' }).analysis.status).toBe('idle');
   });
 
+  it('logs steps as done with a time, toggles them off, and clears them on a new plan', () => {
+    const done = run([
+      { type: 'toggleStepDone', index: 0, at: '14:05' },
+      { type: 'toggleStepDone', index: 2, at: '14:07' },
+      { type: 'toggleStepDone', index: 2, at: '14:09' },
+    ]);
+    expect(done.stepsDone).toEqual({ 0: '14:05' });
+    const fresh = sessionReducer(done, {
+      type: 'received',
+      requestId: 0,
+      analysis: makeAnalysis(),
+    });
+    expect(fresh.stepsDone).toEqual({});
+  });
+
   it('builds a request with only non-empty corrections', () => {
     const s = run([
       { type: 'setText', text: 'help' },

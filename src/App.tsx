@@ -27,6 +27,10 @@ function reportInputFor(session: Session): ReportInput | null {
     helpingOther: session.draft.helpingOther,
     outdated:
       isOutdated(analysis, session.edits, session.applied) || session.analysis.status === 'partial',
+    actionsTaken: analysis.steps.flatMap((step, index) => {
+      const at = session.stepsDone[index];
+      return at ? [{ text: step.text, at }] : [];
+    }),
   };
 }
 
@@ -101,6 +105,8 @@ export default function App(): React.JSX.Element {
             fields={analysis ? effectiveFields(analysis, session.edits) : null}
             outdated={analysis ? isOutdated(analysis, session.edits, session.applied) : false}
             resolved={session.resolved}
+            stepsDone={session.stepsDone}
+            onToggleDone={(index) => dispatch({ type: 'toggleStepDone', index, at: clockTime() })}
             onEdit={(key, value) => dispatch({ type: 'editField', key, value })}
             onResolve={(index, key, value) =>
               dispatch({ type: 'resolveConflict', index, key, value })
@@ -140,6 +146,14 @@ export default function App(): React.JSX.Element {
       )}
     </LanguageContext.Provider>
   );
+}
+
+function clockTime(): string {
+  return new Date().toLocaleTimeString('en-IN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
 }
 
 function SkipLink(): React.JSX.Element {
