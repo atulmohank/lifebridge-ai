@@ -35,7 +35,7 @@ export function VoiceRecorder({
   problem,
 }: VoiceRecorderProps): React.JSX.Element {
   const t = useStrings();
-  const fileId = useId();
+  const problemId = useId();
   const statusId = useId();
   const fileRef = useRef<HTMLInputElement>(null);
   const handleRecorded = useCallback((blob: Blob) => onBlob(blob), [onBlob]);
@@ -86,22 +86,29 @@ export function VoiceRecorder({
         </div>
       )}
 
-      {/* Upload is always offered: for people without a microphone or with a saved note. */}
+      {/* Upload is always offered: for people without a microphone or with a saved note.
+          A real button opens the picker, so it shows the focus ring and works with Enter/Space;
+          the file input itself is not a tab stop. */}
       <div className="mt-3">
-        {problem && <p className="mb-2 font-bold text-coral-ink">{problem}</p>}
-        <label
-          htmlFor={fileId}
-          className="inline-flex min-h-11 cursor-pointer items-center gap-2 font-bold text-teal underline underline-offset-4"
+        {problem && (
+          <p id={problemId} role="alert" className="mb-2 font-bold text-coral-ink">
+            {problem}
+          </p>
+        )}
+        <Button
+          variant="quiet"
+          icon="upload"
+          onClick={() => fileRef.current?.click()}
+          ariaDescribedBy={problem ? problemId : undefined}
         >
-          <Icon name="upload" />
           {t.voiceUpload}
-        </label>
+        </Button>
         <input
           ref={fileRef}
-          id={fileId}
           type="file"
+          tabIndex={-1}
           accept="audio/webm,audio/mpeg,audio/mp4,audio/x-m4a,.webm,.mp3,.m4a"
-          className="sr-only"
+          className="hidden"
           onChange={(event) => {
             const file = event.target.files?.[0];
             if (file) onBlob(file, file.name);
