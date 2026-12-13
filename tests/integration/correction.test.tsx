@@ -137,4 +137,33 @@ describe('corrections edge cases', () => {
     await vi.waitFor(() => expect(screen.queryByText('Outdated')).not.toBeInTheDocument());
     expect(screen.getByText('Resolved')).toBeInTheDocument();
   });
+
+  it('never shares the old location after a failed re-analysis', async () => {
+    const old = makeAnalysis({
+      report: {
+        en: 'Fire at Sector 14 market, building behind it.',
+        hi: 'Sector 14 market, building behind it पर आग।',
+      },
+    });
+    mockApi(
+      { ok: true, analysis: old },
+      { ok: false, error: { code: 'rate_limited', retryable: true, message: 'busy' } },
+    );
+    const user = await startAnalysis();
+    await screen.findByText(old.steps[0]?.text ?? '');
+    const location = screen.getByLabelText('Location');
+    await user.clear(location);
+    await user.type(location, 'Sector 41 bus depot');
+    await user.click(screen.getByRole('button', { name: 'Update my plan' }));
+    expect(await screen.findByText(/Could not update the plan/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Prepare a message for responders' }));
+    await user.click(screen.getByRole('button', { name: 'Review before sharing' }));
+    const preview = screen.getByLabelText('Preview');
+    expect(preview).toHaveTextContent('Location: Sector 41 bus depot');
+    expect(preview).not.toHaveTextContent('Sector 14');
+    await user.click(screen.getByRole('checkbox', { name: 'Leave out the exact location' }));
+    expect(preview).toHaveTextContent('Location: [location withheld]');
+    expect(preview).not.toHaveTextContent(/Sector (14|41)/);
+  });
 });

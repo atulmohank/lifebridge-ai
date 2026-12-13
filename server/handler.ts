@@ -8,6 +8,7 @@ import {
 import { LIMITS, base64ByteLength } from '../shared/limits.js';
 import { scrubPhoneNumbers } from '../shared/phoneScrub.js';
 import { resolveResourceIds } from '../shared/resources.js';
+import { UNKNOWN_PLACE, replaceTerms, staleLocation } from '../shared/text.js';
 import {
   AnalysisSchema,
   AnalyzeRequestSchema,
@@ -16,6 +17,7 @@ import {
   type AnalyzeResponse,
   type Corrections,
   type ParsedAnalyzeRequest,
+  type UiLanguage,
 } from '../shared/schema.js';
 import type { GenerateAnalysis } from './gemini.js';
 
@@ -97,11 +99,45 @@ export function sanitizeAnalysis(analysis: Analysis): Analysis {
 }
 
 /**
- * Facts the person confirmed always win, whatever the model says: their values replace the
- * model's fields (an empty value means they cleared it: "unknown"), and contradictions about
- * those fields are dropped as resolved.
+ * When the person corrected or cleared the location, the model's own location is out of date:
+ * every prose field that repeats it gets the corrected value instead (or "not known"), and the
+ * coarse area derived from it is dropped, so a privacy-filtered report cannot fall back to it.
  */
-export function applyCorrections(analysis: Analysis, corrections: Corrections = {}): Analysis {
+function withCorrectedLocation(
+  analysis: Analysis,
+  modelLocation: string | null,
+  language: UiLanguage,
+): Analysis {
+  const current = analysis.fields.location.value;
+  const stale = staleLocation(modelLocation, current);
+  const terms = stale ? [stale] : [];
+  const fix =
+    (lang: UiLanguage) =>
+    (text: string): string =>
+      replaceTerms(text, terms, current ?? UNKNOWN_PLACE[lang]);
+  const ui = fix(language);
+  return {
+    ...analysis,
+    generalArea: null,
+    urgencyReason: ui(analysis.urgencyReason),
+    warnings: analysis.warnings.map(ui),
+    steps: analysis.steps.map((step) => ({ ...step, text: ui(step.text) })),
+    missingDetails: analysis.missingDetails.map(ui),
+    callScript: { en: fix('en')(analysis.callScript.en), hi: fix('hi')(analysis.callScript.hi) },
+    report: { en: fix('en')(analysis.report.en), hi: fix('hi')(analysis.report.hi) },
+  };
+}
+
+/**
+ * Facts the person confirmed always win, whatever the model says: their values replace the
+ * model's fields (an empty value means they cleared it: "unknown"), contradictions about
+ * those fields are dropped as resolved, and a corrected location replaces the old one in prose.
+ */
+export function applyCorrections(
+  analysis: Analysis,
+  corrections: Corrections = {},
+  language: UiLanguage = 'en',
+): Analysis {
   const confirmed = FIELD_KEYS.filter((key) => corrections[key] !== undefined);
   if (confirmed.length === 0) return analysis;
   const fields = { ...analysis.fields };
@@ -111,7 +147,10 @@ export function applyCorrections(analysis: Analysis, corrections: Corrections = 
   const contradictions = analysis.contradictions.filter(
     (c) => c.field === 'other' || !confirmed.includes(c.field),
   );
-  return { ...analysis, fields, contradictions };
+  const next = { ...analysis, fields, contradictions };
+  return corrections.location === undefined
+    ? next
+    : withCorrectedLocation(next, analysis.fields.location.value, language);
 }
 
 type Attempt =
@@ -185,6 +224,10 @@ export async function handleAnalyze(
   const result = await generateWithRetry(parsed.data, generate, retryDelayMs);
   if (!result.ok) return errorResult(result.error);
 
-  const analysis = applyCorrections(sanitizeAnalysis(result.analysis), parsed.data.corrections);
+  const analysis = applyCorrections(
+    sanitizeAnalysis(result.analysis),
+    parsed.data.corrections,
+    parsed.data.language,
+  );
   return { status: 200, body: { ok: true, analysis } };
 }

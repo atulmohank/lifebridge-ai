@@ -13,7 +13,8 @@ export function effectiveFields(analysis: Analysis, edits: Corrections): Fields 
     const edit = edits[key];
     return edit === undefined
       ? analysis.fields[key]
-      : { value: edit.trim() || null, source: 'user' };
+      : // Untrimmed, so a space typed into a controlled input is not eaten mid-word.
+        { value: edit.trim() === '' ? null : edit, source: 'user' };
   };
   return {
     location: pick('location'),

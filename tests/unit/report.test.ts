@@ -3,10 +3,10 @@ import {
   DEFAULT_SHARE_OPTIONS,
   buildCallScript,
   buildReport,
-  redactTerms,
   whatsappUrl,
   type ReportInput,
 } from '../../src/lib/report';
+import { replaceTerms } from '../../shared/text';
 import { makeAnalysis } from '../fixtures';
 
 function input(overrides: Partial<ReportInput> = {}): ReportInput {
@@ -91,8 +91,9 @@ describe('buildReport', () => {
 
 describe('helpers', () => {
   it('redacts longest terms first, case-insensitively', () => {
-    expect(redactTerms('Ram and RAMESH', ['Ram', 'Ramesh'], '[x]')).toBe('[x] and [x]');
-    expect(redactTerms('a.b', ['a.b', ' '], '[x]')).toBe('[x]');
+    expect(replaceTerms('Ram and RAMESH', ['Ram', 'Ramesh'], '[x]')).toBe('[x] and [x]');
+    expect(replaceTerms('a.b', ['a.b', ' '], '[x]')).toBe('[x]');
+    expect(replaceTerms('Ram took the ramp', ['Ram'], '[x]')).toBe('[x] took the ramp');
   });
 
   it('encodes the WhatsApp link', () => {

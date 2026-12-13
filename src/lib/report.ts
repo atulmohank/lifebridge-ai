@@ -1,5 +1,6 @@
 import type { Analysis, Fields, UiLanguage } from '../../shared/schema';
 import { scrubPhoneNumbers } from '../../shared/phoneScrub';
+import { UNKNOWN_PLACE, replaceTerms, staleLocation } from '../../shared/text';
 
 /**
  * Report formatting: the one place that turns an analysis + the person's corrections into the
@@ -84,23 +85,42 @@ const URGENCY_WORDS = {
   hi: { critical: 'गंभीर', urgent: 'तुरंत', moderate: 'जल्द', low: 'तुरंत नहीं' },
 } as const;
 
-function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/**
+ * The model's coarse area is only trusted while the location is still the model's own: once
+ * the person corrects or clears it, the area may describe the old place, so it is not used.
+ */
+function coarseArea(input: ReportInput): string | null {
+  return input.fields.location.source === 'user' ? null : input.analysis.generalArea;
 }
 
-/** Replaces each given term (case-insensitive) with a placeholder. */
-export function redactTerms(text: string, terms: readonly string[], placeholder: string): string {
-  return terms
-    .map((term) => term.trim())
-    .filter((term) => term.length >= 2)
-    .sort((a, b) => b.length - a.length)
-    .reduce((acc, term) => acc.replace(new RegExp(escapeRegExp(term), 'gi'), placeholder), text);
-}
-
+/**
+ * The location line. With "exclude exact location" it is the model's coarse area when that is
+ * still current, otherwise a withheld placeholder; unknown stays unknown.
+ */
 function locationText(input: ReportInput, options: ShareOptions, lang: UiLanguage): string | null {
   const exact = input.fields.location.value;
-  if (!options.excludeLocation) return exact;
-  return input.analysis.generalArea ?? (exact ? LOCATION_WITHHELD[lang] : null);
+  if (!options.excludeLocation || !exact) return exact;
+  return coarseArea(input) ?? LOCATION_WITHHELD[lang];
+}
+
+/** The model's location if the person has since changed or cleared it. */
+function staleTerms(input: ReportInput): string[] {
+  const stale = staleLocation(input.analysis.fields.location.value, input.fields.location.value);
+  return stale ? [stale] : [];
+}
+
+/**
+ * Model prose (summary, call script, steps) written before a location correction still names
+ * the old place: it is replaced with the current location line, never shown as current.
+ */
+function currentProse(
+  text: string,
+  input: ReportInput,
+  options: ShareOptions,
+  lang: UiLanguage,
+): string {
+  const place = locationText(input, options, lang) ?? UNKNOWN_PLACE[lang];
+  return replaceTerms(text, staleTerms(input), place);
 }
 
 /** Applies the person's privacy choices to any free text that goes out. */
@@ -111,12 +131,12 @@ function applyPrivacy(
   lang: UiLanguage,
 ): string {
   const withoutNames = options.excludeNames
-    ? redactTerms(text, input.analysis.identifyingNames, NAME_WITHHELD[lang])
+    ? replaceTerms(text, input.analysis.identifyingNames, NAME_WITHHELD[lang])
     : text;
   const exact = input.fields.location.value;
-  if (!options.excludeLocation || !exact) return withoutNames;
-  const replacement = input.analysis.generalArea ?? LOCATION_WITHHELD[lang];
-  return redactTerms(withoutNames, [exact], replacement);
+  if (!options.excludeLocation) return withoutNames;
+  const terms = [...(exact ? [exact] : []), ...staleTerms(input)];
+  return replaceTerms(withoutNames, terms, coarseArea(input) ?? LOCATION_WITHHELD[lang]);
 }
 
 function joinMissing(missing: readonly string[], lang: UiLanguage): string {
@@ -164,8 +184,8 @@ export function buildCallScript(
   const facts: ScriptFacts = {
     place: locationText(input, options, lang),
     people: input.fields.peopleCount.value,
-    missing: joinMissing(input.analysis.missingDetails, lang),
-    situation: input.analysis.callScript[lang],
+    missing: currentProse(joinMissing(input.analysis.missingDetails, lang), input, options, lang),
+    situation: currentProse(input.analysis.callScript[lang], input, options, lang),
     helpingOther: input.helpingOther,
   };
   const parts = lang === 'en' ? englishScript(facts) : hindiScript(facts);
@@ -177,6 +197,7 @@ function reportSection(input: ReportInput, options: ShareOptions, lang: UiLangua
   const { fields, analysis } = input;
   const value = (v: string | null): string => v ?? l.unknown;
   const phone = options.callbackPhone?.trim();
+  const prose = (text: string): string => currentProse(text, input, options, lang);
 
   return [
     `${l.urgency}: ${URGENCY_WORDS[lang][analysis.urgency]}`,
@@ -185,12 +206,12 @@ function reportSection(input: ReportInput, options: ShareOptions, lang: UiLangua
     `${l.incident}: ${value(fields.incident.value)}`,
     `${l.people}: ${value(fields.peopleCount.value)}`,
     analysis.missingDetails.length > 0
-      ? `${l.missing}: ${joinMissing(analysis.missingDetails, lang)}`
+      ? `${l.missing}: ${prose(joinMissing(analysis.missingDetails, lang))}`
       : '',
     `${l.reporter}: ${input.helpingOther ? l.reporterOther : l.reporterSelf}`,
     phone ? `${l.callback}: ${phone}` : '',
     '',
-    `${l.summary}: ${analysis.report[lang]}`,
+    `${l.summary}: ${prose(analysis.report[lang])}`,
   ].filter((line, i, all) => line !== '' || all[i - 1] !== '');
 }
 
@@ -199,7 +220,9 @@ function reportSection(input: ReportInput, options: ShareOptions, lang: UiLangua
  * language the analysis was made in, so it is listed once under the English block.
  */
 export function buildReport(input: ReportInput, options: ShareOptions): string {
-  const steps = input.analysis.steps.map((step, i) => `${i + 1}. ${step.text}`);
+  const steps = input.analysis.steps.map(
+    (step, i) => `${i + 1}. ${currentProse(step.text, input, options, 'en')}`,
+  );
   const lines = [
     LABELS.en.heading,
     LABELS.en.unverified,

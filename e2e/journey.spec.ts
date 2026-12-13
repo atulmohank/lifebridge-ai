@@ -59,7 +59,11 @@ test('full journey: describe, act, resolve, hand off', async ({ page }) => {
   const sheet = page.getByRole('dialog', { name: 'Review before sharing' });
   await expect(sheet).toBeVisible();
   await sheet.getByRole('checkbox', { name: 'Leave out the exact location' }).check();
-  await expect(sheet.getByLabel('Preview')).toContainText('Location: Sector 14');
+  // The location was corrected, so the old coarse area ("Sector 14") is not current: withheld.
+  const preview = sheet.getByLabel('Preview');
+  await expect(preview).toContainText('Location: [location withheld]');
+  await expect(preview).not.toContainText('Sector 14');
+  await expect(preview).not.toContainText('Sector 41');
   await expectAccessible(page);
   await expectNoHorizontalScroll(page);
 });
