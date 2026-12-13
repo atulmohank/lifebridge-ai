@@ -1,0 +1,126 @@
+@import 'tailwindcss';
+@import '@fontsource/atkinson-hyperlegible-next/latin-400.css';
+@import '@fontsource/atkinson-hyperlegible-next/latin-700.css';
+@import '@fontsource/noto-sans-devanagari/devanagari-400.css';
+@import '@fontsource/noto-sans-devanagari/devanagari-700.css';
+
+/*
+ * Design tokens. Components use these names only; no raw hex values outside this block.
+ * Ivory ground, deep teal for action, coral for warmth. Amber and red are reserved for urgency.
+ */
+@theme {
+  --font-sans:
+    'Atkinson Hyperlegible Next', 'Noto Sans Devanagari', system-ui, -apple-system, sans-serif;
+
+  --color-ivory: #fbf6ec;
+  --color-paper: #fffdf8;
+  --color-sand: #ece2cf;
+  --color-sand-deep: #d9cbb1;
+  --color-ink: #1d2a2b;
+  --color-ink-soft: #4b5a5b;
+
+  --color-teal: #0e5a5f;
+  --color-teal-deep: #093f43;
+  --color-teal-wash: #e1efec;
+  --color-teal-line: #9cc5c0;
+
+  --color-coral: #ec7c63;
+  --color-coral-ink: #a13f2a;
+  --color-coral-wash: #fde9e2;
+
+  --color-amber-ink: #7a4a00;
+  --color-amber-wash: #fff0cf;
+  --color-amber-line: #e2a43a;
+  --color-red-ink: #a4231b;
+  --color-red-wash: #fde5e1;
+  --color-red-line: #d9534a;
+
+  --text-base: 1.125rem;
+  --text-base--line-height: 1.6;
+
+  --radius-card: 1.25rem;
+  --radius-pill: 999px;
+  --shadow-lift: 0 1px 0 var(--color-sand-deep), 0 10px 24px -18px rgb(9 63 67 / 0.45);
+}
+
+html {
+  font-size: 100%;
+  background: var(--color-ivory);
+  color: var(--color-ink);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: var(--text-base--line-height);
+}
+
+:lang(hi) {
+  line-height: 1.75;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-coral-ink);
+  outline-offset: 3px;
+  border-radius: 0.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.animate-rise {
+  animation: rise 360ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.animate-breathe {
+  animation: breathe 1.6s ease-in-out infinite;
+}
+
+dialog::backdrop {
+  background: rgb(9 63 67 / 0.45);
+}
+
+@media print {
+  @page {
+    margin: 16mm;
+  }
+  body {
+    background: white;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+}
