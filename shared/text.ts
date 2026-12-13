@@ -30,13 +30,31 @@ export function normaliseText(text: string): string {
   return text.trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
+/** Devanagari digits (U+0966–U+096F) as ASCII, so "१४" and "14" compare equal. */
+function asciiDigits(text: string): string {
+  return text.replace(/[\u0966-\u096F]/g, (d) => String(d.charCodeAt(0) - 0x0966));
+}
+
+const TOKEN = /[\p{L}\p{M}\p{N}]+/gu;
+
+/** Lower-cased whole words and numbers, punctuation and spacing ignored. */
+function tokens(text: string): string[] {
+  return asciiDigits(text).toLowerCase().match(TOKEN) ?? [];
+}
+
+/** True when `part` appears in `whole` as a run of whole tokens. */
+function containsTokens(whole: readonly string[], part: readonly string[]): boolean {
+  return whole.some((_, start) => part.every((token, i) => whole[start + i] === token));
+}
+
 /**
  * The model's location when the person has since changed or cleared it, so any prose that
  * repeats it is out of date. Null when nothing is stale (a refinement such as
- * "Sector 14" → "Sector 14 market gate" keeps the old text accurate).
+ * "Sector 14" → "Sector 14 market gate" keeps the old text accurate). Whole tokens are
+ * compared, so "Sector 1" → "Sector 14" is a change, not a refinement.
  */
 export function staleLocation(modelValue: string | null, current: string | null): string | null {
-  const old = normaliseText(modelValue ?? '');
-  if (old === '' || normaliseText(current ?? '').includes(old)) return null;
+  const old = tokens(modelValue ?? '');
+  if (old.length === 0 || containsTokens(tokens(current ?? ''), old)) return null;
   return modelValue;
 }
