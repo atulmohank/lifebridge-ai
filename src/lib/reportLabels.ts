@@ -17,7 +17,11 @@ export const LABELS = {
     summary: 'Summary',
     summaryWithheld: 'left out to protect privacy',
     summaryStale: 'made before your location correction; update the plan to include it',
+    summaryCorrected:
+      'left out because it was written before your corrections; the facts above are current',
     steps: 'Suggested first steps',
+    stepsCorrected:
+      'Suggested first steps (may not reflect your corrections; the facts above are current)',
     taken: 'Actions already taken',
     callback: 'Callback number',
     reporter: 'Reported by',
@@ -38,7 +42,9 @@ export const LABELS = {
     summary: 'सारांश',
     summaryWithheld: 'निजता के लिए छोड़ा गया',
     summaryStale: 'जगह के सुधार से पहले बना था; इसे शामिल करने के लिए योजना अपडेट करें',
+    summaryCorrected: 'छोड़ा गया, क्योंकि यह आपके सुधारों से पहले लिखा गया था; ऊपर की जानकारी ताज़ा है',
     steps: 'सुझाए गए पहले कदम',
+    stepsCorrected: 'सुझाए गए पहले कदम (शायद इनमें आपके सुधार न हों; ऊपर की जानकारी ताज़ा है)',
     taken: 'अब तक उठाए गए कदम',
     callback: 'कॉलबैक नंबर',
     reporter: 'रिपोर्ट करने वाले',

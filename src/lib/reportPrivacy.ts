@@ -76,6 +76,15 @@ export function privacyFiltered(options: ShareOptions): boolean {
 }
 
 /** The location changed after the analysis was made, so its prose may describe the old place. */
+/**
+ * The person corrected the number of people or what happened. The model's prose may still
+ * state the old fact (it can repeat its first answer even after a re-analysis), and digits or
+ * words cannot be swapped safely, so hand-off text is built from the reviewed fields instead.
+ */
+export function factsCorrected(input: ReportInput): boolean {
+  return input.fields.peopleCount.source === 'user' || input.fields.incident.source === 'user';
+}
+
 export function locationIsStale(input: ReportInput): boolean {
   return staleTerms(input).length > 0;
 }

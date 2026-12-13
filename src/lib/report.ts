@@ -5,6 +5,7 @@ import { LABELS, URGENCY_WORDS } from './reportLabels';
 import {
   applyPrivacy,
   currentProse,
+  factsCorrected,
   locationIsStale,
   locationText,
   privacyFiltered,
@@ -26,6 +27,7 @@ export { DEFAULT_SHARE_OPTIONS, type ReportInput, type ShareOptions } from './sh
 function summaryText(input: ReportInput, options: ShareOptions, lang: UiLanguage): string {
   if (privacyFiltered(options)) return LABELS[lang].summaryWithheld;
   if (locationIsStale(input)) return LABELS[lang].summaryStale;
+  if (factsCorrected(input)) return LABELS[lang].summaryCorrected;
   return input.analysis.report[lang];
 }
 
@@ -75,11 +77,13 @@ export function buildCallScript(
     place: locationText(input, options, lang),
     people: input.fields.peopleCount.value,
     missing: currentProse(joinMissing(input.analysis.missingDetails, lang), input, options, lang),
-    // The model's sentence may name the old place in a form exact matching cannot find
-    // ("Neem Chowk" for "गली नंबर 3, नीम चौक"), so the person's own incident field is used.
-    situation: locationIsStale(input)
-      ? (input.fields.incident.value ?? '')
-      : input.analysis.callScript[lang],
+    // After a correction the model's sentence may still state the old place (in a form exact
+    // matching cannot find: "Neem Chowk" for "गली नंबर 3, नीम चौक"), count or incident, so the
+    // reviewed incident field is used instead.
+    situation:
+      locationIsStale(input) || factsCorrected(input)
+        ? (input.fields.incident.value ?? '')
+        : input.analysis.callScript[lang],
     helpingOther: input.helpingOther,
   };
   const parts = lang === 'en' ? englishScript(facts) : hindiScript(facts);
@@ -128,7 +132,7 @@ export function buildReport(input: ReportInput, options: ShareOptions): string {
     ...blockHeader(input, 'en'),
     ...reportSection(input, options, 'en'),
     '',
-    `${LABELS.en.steps}:`,
+    `${factsCorrected(input) ? LABELS.en.stepsCorrected : LABELS.en.steps}:`,
     ...steps,
     ...takenLines(input.actionsTaken ?? []),
   ];
