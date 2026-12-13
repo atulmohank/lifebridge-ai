@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'r
 import { useStrings, LanguageContext } from './i18n/useStrings';
 import { requestAnalysis } from './lib/api';
 import { effectiveFields, isOutdated } from './lib/fields';
-import { DEFAULT_SHARE_OPTIONS, buildReport, type ReportInput } from './lib/report';
+import { buildReport, type ReportInput } from './lib/report';
 import {
   currentAnalysis,
   initialSession,
@@ -54,13 +54,14 @@ function useSessionWithRequests(): [Session, Dispatch] {
     const controller = new AbortController();
     inFlight.current = controller;
     const { requestId } = next;
-    void requestAnalysis(toRequest(next), fetch, controller.signal).then((response) =>
+    void requestAnalysis(toRequest(next), fetch, controller.signal).then((response) => {
+      if (controller.signal.aborted) return;
       dispatch(
         response.ok
           ? { type: 'received', requestId, analysis: response.analysis }
           : { type: 'failed', requestId, error: response.error },
-      ),
-    );
+      );
+    });
   }, []);
   return [session, (action) => run(action, session)];
 }
@@ -68,7 +69,6 @@ function useSessionWithRequests(): [Session, Dispatch] {
 export default function App(): React.JSX.Element {
   const [session, dispatch] = useSessionWithRequests();
   const [shareOpen, setShareOpen] = useState(false);
-  const [shareOptions, setShareOptions] = useState(DEFAULT_SHARE_OPTIONS);
   const mainRef = useRef<HTMLElement>(null);
   const shownPhase = useRef(session.phase);
 
@@ -87,8 +87,8 @@ export default function App(): React.JSX.Element {
   const analysis = currentAnalysis(session.analysis);
   const reportInput = useMemo(() => reportInputFor(session), [session]);
   const report = useMemo(
-    () => (reportInput ? buildReport(reportInput, shareOptions) : ''),
-    [reportInput, shareOptions],
+    () => (reportInput ? buildReport(reportInput, session.share) : ''),
+    [reportInput, session.share],
   );
 
   return (
@@ -148,8 +148,8 @@ export default function App(): React.JSX.Element {
           <ShareSheet
             open={shareOpen}
             onClose={() => setShareOpen(false)}
-            options={shareOptions}
-            onOptions={setShareOptions}
+            options={session.share}
+            onOptions={(share) => dispatch({ type: 'setShare', share })}
             report={report}
             hasNames={reportInput.analysis.identifyingNames.length > 0}
             hasLocation={reportInput.fields.location.value !== null}

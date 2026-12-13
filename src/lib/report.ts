@@ -50,6 +50,7 @@ const LABELS = {
     unknown: 'not known yet',
     missing: 'Not yet known',
     summary: 'Summary',
+    summaryWithheld: 'left out to protect privacy',
     steps: 'Suggested first steps',
     taken: 'Actions already taken',
     callback: 'Callback number',
@@ -70,6 +71,7 @@ const LABELS = {
     unknown: 'अभी पता नहीं',
     missing: 'अभी पता नहीं',
     summary: 'सारांश',
+    summaryWithheld: 'निजता के लिए छोड़ा गया',
     steps: 'सुझाए गए पहले कदम',
     taken: 'अब तक उठाए गए कदम',
     callback: 'कॉलबैक नंबर',
@@ -137,6 +139,15 @@ function applyPrivacy(
   if (!options.excludeLocation) return withoutNames;
   const terms = [...(exact ? [exact] : []), ...staleTerms(input)];
   return replaceTerms(withoutNames, terms, coarseArea(input) ?? LOCATION_WITHHELD[lang]);
+}
+
+/**
+ * With names or the exact location left out, the model's free-text summary is not shared at
+ * all: it is bilingual prose, and a name or place may appear in a form (another script, a
+ * nickname) that exact matching cannot find. The rest of the report comes from fields.
+ */
+function privacyFiltered(options: ShareOptions): boolean {
+  return options.excludeNames || options.excludeLocation;
 }
 
 function joinMissing(missing: readonly string[], lang: UiLanguage): string {
@@ -211,7 +222,7 @@ function reportSection(input: ReportInput, options: ShareOptions, lang: UiLangua
     `${l.reporter}: ${input.helpingOther ? l.reporterOther : l.reporterSelf}`,
     phone ? `${l.callback}: ${phone}` : '',
     '',
-    `${l.summary}: ${prose(analysis.report[lang])}`,
+    `${l.summary}: ${privacyFiltered(options) ? l.summaryWithheld : prose(analysis.report[lang])}`,
   ].filter((line, i, all) => line !== '' || all[i - 1] !== '');
 }
 

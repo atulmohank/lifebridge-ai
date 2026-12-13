@@ -126,7 +126,8 @@ const en = {
   reportTitle: 'Report to share',
   reviewShare: 'Review before sharing',
   shareSheetTitle: 'Review before sharing',
-  shareSheetLead: 'Choose what to leave out. The preview updates as you go.',
+  shareSheetLead:
+    'Choose what to leave out. Leaving details out also leaves out the written summary. Check the preview: it is exactly what will be shared.',
   excludeNames: 'Leave out names',
   excludeLocation: 'Leave out the exact location',
   includePhone: 'Add my callback number',
@@ -276,7 +277,8 @@ const hi: Strings = {
   reportTitle: 'शेयर करने के लिए रिपोर्ट',
   reviewShare: 'शेयर करने से पहले जाँचें',
   shareSheetTitle: 'शेयर करने से पहले जाँचें',
-  shareSheetLead: 'चुनें कि क्या नहीं भेजना है। पूर्वावलोकन साथ-साथ बदलता है।',
+  shareSheetLead:
+    'चुनें कि क्या नहीं भेजना है। विवरण हटाने पर लिखा हुआ सारांश भी हट जाता है। पूर्वावलोकन देखें: यही भेजा जाएगा।',
   excludeNames: 'नाम हटाएँ',
   excludeLocation: 'सटीक जगह हटाएँ',
   includePhone: 'मेरा कॉलबैक नंबर जोड़ें',

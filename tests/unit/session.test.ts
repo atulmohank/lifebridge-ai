@@ -8,6 +8,7 @@ import {
   type Action,
   type Session,
 } from '../../src/lib/session';
+import { DEFAULT_SHARE_OPTIONS } from '../../src/lib/report';
 import { makeAnalysis } from '../fixtures';
 
 const run = (actions: Action[], start: Session = initialSession()): Session =>
@@ -132,5 +133,33 @@ describe('fields', () => {
     expect(isOutdated(analysis, { location: 'Sector 41' }, { location: 'Sector 41' })).toBe(false);
     const same = { location: analysis.fields.location.value ?? '' };
     expect(isOutdated(analysis, same, {})).toBe(false);
+  });
+});
+
+describe('starting over', () => {
+  it('clears sharing choices, including a callback number', () => {
+    const phone = { excludeNames: true, excludeLocation: false, callbackPhone: '98765 43210' };
+    const s = run([
+      { type: 'setText', text: 'fire' },
+      { type: 'submit' },
+      { type: 'setShare', share: phone },
+    ]);
+    expect(s.share).toEqual(phone);
+    expect(run([{ type: 'reset' }], s).share).toEqual(DEFAULT_SHARE_OPTIONS);
+  });
+
+  it('never reuses a request id, so a previous incident’s answer is ignored', () => {
+    const a = run([{ type: 'setText', text: 'incident A' }, { type: 'submit' }]);
+    const b = run(
+      [{ type: 'reset' }, { type: 'setText', text: 'incident B' }, { type: 'submit' }],
+      a,
+    );
+    expect(b.requestId).toBeGreaterThan(a.requestId);
+    const late = sessionReducer(b, {
+      type: 'received',
+      requestId: a.requestId,
+      analysis: makeAnalysis(),
+    });
+    expect(late).toBe(b);
   });
 });

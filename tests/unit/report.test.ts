@@ -100,3 +100,50 @@ describe('helpers', () => {
     expect(whatsappUrl('a b&c')).toBe('https://wa.me/?text=a%20b%26c');
   });
 });
+
+describe('privacy-filtered export', () => {
+  const named = makeAnalysis({
+    identifyingNames: ['Asha', 'आशा'],
+    fields: { ...makeAnalysis().fields, affected: { value: 'Asha, 70', source: 'text' } },
+    steps: [{ text: 'Stay with Asha (आशा) until help comes.', source: 'text' }],
+    report: { en: 'Asha needs help.', hi: 'आशा को मदद चाहिए।' },
+  });
+  const names = { ...DEFAULT_SHARE_OPTIONS, excludeNames: true };
+
+  it('removes English and Hindi forms of a name', () => {
+    const report = buildReport(input({ analysis: named, fields: named.fields }), names);
+    expect(report).not.toContain('Asha');
+    expect(report).not.toContain('आशा');
+    expect(report).toContain('Who is affected: [name withheld], 70');
+  });
+
+  it('does not share translated prose the name list may not cover', () => {
+    const latinOnly = { ...named, identifyingNames: ['Asha'] };
+    const report = buildReport(input({ analysis: latinOnly, fields: named.fields }), names);
+    expect(report).not.toContain('Asha');
+    expect(report).not.toContain('आशा को मदद');
+    expect(report).toContain('Summary: left out to protect privacy');
+    expect(report).toContain('सारांश: निजता के लिए छोड़ा गया');
+  });
+
+  it('keeps names and the summary when nothing is excluded', () => {
+    const report = buildReport(
+      input({ analysis: named, fields: named.fields }),
+      DEFAULT_SHARE_OPTIONS,
+    );
+    expect(report).toContain('Summary: Asha needs help.');
+    expect(report).toContain('सारांश: आशा को मदद चाहिए।');
+  });
+
+  it('does not damage words that merely contain a short name', () => {
+    const ram = makeAnalysis({
+      identifyingNames: ['Ram'],
+      fields: {
+        ...makeAnalysis().fields,
+        affected: { value: 'Ram, near the ramp', source: 'text' },
+      },
+    });
+    const report = buildReport(input({ analysis: ram, fields: ram.fields }), names);
+    expect(report).toContain('Who is affected: [name withheld], near the ramp');
+  });
+});

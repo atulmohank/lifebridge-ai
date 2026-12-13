@@ -44,7 +44,8 @@ Hard rules:
   (the app adds it). Provide en and natural Hindi (Devanagari) versions.
 - report: a 2-4 sentence neutral summary for responders in en and Hindi (Devanagari).
 - generalArea: a coarse area without house numbers (e.g. "Sector 14, Gurugram") or null.
-- identifyingNames: personal names of people that appear in the input, exactly as written.
+- identifyingNames: personal names of people that appear in the input, exactly as written,
+  plus every other form you use for them in your output (e.g. Devanagari "आशा" for "Asha").
 - heard: a short transcript of the voice note if one was given, else null.
 - Write step texts, urgencyReason, warnings, missingDetails, field values, generalArea and
   contradiction summaries in the interface language. Keep names and place names as written.

@@ -6,6 +6,7 @@ import type {
   FieldKey,
   UiLanguage,
 } from '../../shared/schema';
+import { DEFAULT_SHARE_OPTIONS, type ShareOptions } from './report';
 
 export interface Attachment {
   readonly mimeType: string;
@@ -51,7 +52,9 @@ export interface Session {
   readonly otherChoices: readonly string[];
   /** Steps the person marked done (index → time), kept in memory only. */
   readonly stepsDone: Readonly<Record<number, string>>;
-  /** Increments per request so late responses from older requests are ignored. */
+  /** Sharing choices for this incident (callback opt-in included); cleared on start over. */
+  readonly share: ShareOptions;
+  /** Increments per request, never reset, so late responses from older requests are ignored. */
   readonly requestId: number;
 }
 
@@ -75,6 +78,7 @@ export type Action =
     }
   | { readonly type: 'toggleStepDone'; readonly index: number; readonly at: string }
   | { readonly type: 'goTo'; readonly phase: Phase }
+  | { readonly type: 'setShare'; readonly share: ShareOptions }
   | { readonly type: 'reset' };
 
 const EMPTY_DRAFT: Draft = { text: '', image: null, audio: null, helpingOther: false };
@@ -90,6 +94,7 @@ export function initialSession(language: UiLanguage = 'en'): Session {
     resolved: [],
     otherChoices: [],
     stepsDone: {},
+    share: DEFAULT_SHARE_OPTIONS,
     requestId: 0,
   };
 }
@@ -222,8 +227,10 @@ export function sessionReducer(session: Session, action: Action): Session {
       return { ...session, stepsDone: toggleDone(session.stepsDone, action.index, action.at) };
     case 'goTo':
       return { ...session, phase: action.phase };
+    case 'setShare':
+      return { ...session, share: action.share };
     case 'reset':
-      return initialSession(session.language);
+      return { ...initialSession(session.language), requestId: session.requestId };
   }
 }
 

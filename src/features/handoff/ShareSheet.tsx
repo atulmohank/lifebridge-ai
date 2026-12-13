@@ -29,8 +29,8 @@ export function ShareSheet(props: ShareSheetProps): React.JSX.Element {
   const t = useStrings();
   const phoneId = useId();
   const previewId = useId();
-  const [phone, setPhone] = useState('');
-  const [includePhone, setIncludePhone] = useState(false);
+  // The checkbox, the field and the outgoing report all read the same option.
+  const includePhone = options.callbackPhone !== null;
   const [copy, setCopy] = useState<CopyState>('idle');
 
   const update = (next: Partial<ShareOptions>): void => {
@@ -82,10 +82,7 @@ export function ShareSheet(props: ShareSheetProps): React.JSX.Element {
             type="checkbox"
             className={checkbox}
             checked={includePhone}
-            onChange={(e) => {
-              setIncludePhone(e.target.checked);
-              update({ callbackPhone: e.target.checked ? phone : null });
-            }}
+            onChange={(e) => update({ callbackPhone: e.target.checked ? '' : null })}
           />
           {t.includePhone}
         </label>
@@ -100,11 +97,8 @@ export function ShareSheet(props: ShareSheetProps): React.JSX.Element {
               inputMode="tel"
               autoComplete="tel"
               maxLength={20}
-              value={phone}
-              onChange={(e) => {
-                setPhone(e.target.value);
-                update({ callbackPhone: e.target.value });
-              }}
+              value={options.callbackPhone ?? ''}
+              onChange={(e) => update({ callbackPhone: e.target.value })}
               className="max-w-xs rounded-xl border-2 border-sand-deep bg-paper px-3 py-2 text-lg"
             />
           </div>

@@ -106,7 +106,10 @@ describe('hand off', () => {
 
     await user.click(within(sheet).getByRole('button', { name: 'Copy report' }));
     expect(await within(sheet).findByText('Report copied')).toBeInTheDocument();
-    expect(await navigator.clipboard.readText()).toContain('[name withheld]');
+    // The free-text summary is withheld under privacy, so the name must be absent everywhere.
+    const copied = await navigator.clipboard.readText();
+    expect(copied).not.toContain('Asha');
+    expect(copied).toContain('Summary: left out to protect privacy');
 
     await user.click(within(sheet).getByRole('button', { name: 'Close' }));
     expect(screen.getByText(/I am calling about myself\./)).toBeInTheDocument();
@@ -114,5 +117,45 @@ describe('hand off', () => {
     expect(screen.getByText(/I am calling to help someone else\./)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Back to the plan' }));
     expect(screen.getByRole('heading', { name: 'Do this now' })).toBeInTheDocument();
+  });
+
+  it('does not carry a callback number into the next incident', async () => {
+    mockApi({ ok: true, analysis: makeAnalysis() }, { ok: true, analysis: makeAnalysis() });
+    const user = await startAnalysis('Incident A');
+    await user.click(
+      await screen.findByRole('button', { name: 'Prepare a message for responders' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Review before sharing' }));
+    let sheet = screen.getByRole('dialog', { name: 'Review before sharing' });
+    await user.click(within(sheet).getByRole('checkbox', { name: 'Add my callback number' }));
+    await user.type(within(sheet).getByLabelText('Your callback number'), '98765 43210');
+
+    // Copy, WhatsApp and print all carry the one reviewed report.
+    const preview = within(sheet).getByLabelText('Preview');
+    const reviewed = preview.textContent ?? '';
+    expect(reviewed).toContain('Callback number: 98765 43210');
+    const href = within(sheet)
+      .getByRole('link', { name: 'Share to WhatsApp' })
+      .getAttribute('href');
+    expect(decodeURIComponent(href?.replace('https://wa.me/?text=', '') ?? '')).toBe(reviewed);
+    expect(document.querySelector('pre.print-only')?.textContent).toBe(reviewed);
+    await user.click(within(sheet).getByRole('button', { name: 'Copy report' }));
+    expect(await navigator.clipboard.readText()).toBe(reviewed);
+
+    await user.click(within(sheet).getByRole('button', { name: 'Close' }));
+    await user.click(screen.getByRole('button', { name: 'Start over' }));
+    await user.type(screen.getByLabelText('Describe the situation'), 'Incident B');
+    await user.click(screen.getByRole('button', { name: 'Get my next step' }));
+    await user.click(
+      await screen.findByRole('button', { name: 'Prepare a message for responders' }),
+    );
+    expect(document.querySelector('pre.print-only')?.textContent).not.toContain('98765');
+
+    await user.click(screen.getByRole('button', { name: 'Review before sharing' }));
+    sheet = screen.getByRole('dialog', { name: 'Review before sharing' });
+    expect(
+      within(sheet).getByRole('checkbox', { name: 'Add my callback number' }),
+    ).not.toBeChecked();
+    expect(within(sheet).getByLabelText('Preview')).not.toHaveTextContent('Callback number');
   });
 });
