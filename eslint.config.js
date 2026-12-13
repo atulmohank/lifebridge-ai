@@ -12,7 +12,7 @@ export default tseslint.config(
   {
     extends: [js.configs.recommended, ...tseslint.configs.strict, sonarjs.configs.recommended],
     files: ['**/*.{ts,tsx}'],
-    languageOptions: { ecmaVersion: 2023, globals: { ...globals.browser, ...globals.node } },
+    languageOptions: { ecmaVersion: 2023 },
     plugins: { 'react-hooks': reactHooks, 'react-refresh': reactRefresh, 'jsx-a11y': jsxA11y },
     rules: {
       ...reactHooks.configs.recommended.rules,
@@ -39,6 +39,34 @@ export default tseslint.config(
         },
       ],
       'no-console': ['error', { allow: ['error'] }],
+    },
+  },
+  // Globals by where code runs: browser code, Node code, and tests (jsdom + Node).
+  // shared/** runs in both, so it gets neither and must stick to the language itself.
+  { files: ['src/**/*.{ts,tsx}'], languageOptions: { globals: globals.browser } },
+  {
+    files: ['api/**/*.ts', 'server/**/*.ts', 'scripts/**/*.{ts,mjs}', '*.config.{ts,js,mjs}'],
+    languageOptions: { globals: globals.node },
+  },
+  {
+    files: ['tests/**/*.{ts,tsx}', 'e2e/**/*.ts'],
+    languageOptions: { globals: { ...globals.browser, ...globals.node } },
+  },
+  // Size and complexity limits, enabled where the code already meets them. Screens, strings,
+  // the session reducer (one switch over every action) and tests are measured, not enforced.
+  {
+    files: [
+      'api/**/*.ts',
+      'server/**/*.ts',
+      'shared/**/*.ts',
+      'src/components/**/*.tsx',
+      'src/lib/**/*.ts',
+    ],
+    ignores: ['src/lib/session.ts'],
+    rules: {
+      'max-lines': ['error', { max: 200, skipBlankLines: true, skipComments: true }],
+      'max-lines-per-function': ['error', { max: 60, skipBlankLines: true, skipComments: true }],
+      complexity: ['error', 10],
     },
   },
   {

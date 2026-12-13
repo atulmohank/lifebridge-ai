@@ -1,160 +1,27 @@
-import type { Analysis, Fields, UiLanguage } from '../../shared/schema';
+import type { UiLanguage } from '../../shared/schema';
 import { scrubPhoneNumbers } from '../../shared/phoneScrub';
-import { UNKNOWN_PLACE, replaceTerms, staleLocation } from '../../shared/text';
 import { STRINGS } from '../i18n/strings';
+import { LABELS, URGENCY_WORDS } from './reportLabels';
+import {
+  applyPrivacy,
+  currentProse,
+  locationIsStale,
+  locationText,
+  privacyFiltered,
+} from './reportPrivacy';
+import {
+  DEFAULT_SHARE_OPTIONS,
+  type ActionTaken,
+  type ReportInput,
+  type ShareOptions,
+} from './share';
 
 /**
  * Report formatting: the one place that turns an analysis + the person's corrections into the
  * call script and the shareable report. Pure functions only.
  */
 
-export interface ShareOptions {
-  readonly excludeNames: boolean;
-  readonly excludeLocation: boolean;
-  /** Only included when the person typed it and chose to include it. */
-  readonly callbackPhone: string | null;
-}
-
-interface ActionTaken {
-  readonly text: string;
-  /** Local time the person marked it done, e.g. "14:05". */
-  readonly at: string;
-}
-
-export interface ReportInput {
-  readonly analysis: Analysis;
-  readonly fields: Fields;
-  readonly helpingOther: boolean;
-  readonly outdated: boolean;
-  readonly actionsTaken?: readonly ActionTaken[];
-}
-
-export const DEFAULT_SHARE_OPTIONS: ShareOptions = {
-  excludeNames: false,
-  excludeLocation: false,
-  callbackPhone: null,
-};
-
-const NAME_WITHHELD = { en: '[name withheld]', hi: '[नाम छिपाया गया]' } as const;
-const LOCATION_WITHHELD = { en: '[location withheld]', hi: '[जगह छिपाई गई]' } as const;
-
-const LABELS = {
-  en: {
-    heading: 'LIFEBridge incident report',
-    outdated: 'Some steps were made before the latest corrections and may not match them.',
-    urgency: 'Urgency',
-    location: 'Location',
-    affected: 'Who is affected',
-    incident: 'What happened',
-    people: 'Number of people',
-    unknown: 'not known yet',
-    missing: 'Not yet known',
-    summary: 'Summary',
-    summaryWithheld: 'left out to protect privacy',
-    summaryStale: 'made before your location correction; update the plan to include it',
-    steps: 'Suggested first steps',
-    taken: 'Actions already taken',
-    callback: 'Callback number',
-    reporter: 'Reported by',
-    reporterOther: 'someone helping the affected person',
-    reporterSelf: 'the affected person',
-    notDispatched: 'No emergency service has been contacted by this app. Call 112.',
-  },
-  hi: {
-    heading: 'LIFEBridge घटना रिपोर्ट',
-    outdated: 'कुछ कदम ताज़ा सुधारों से पहले बने थे और उनसे मेल नहीं खा सकते।',
-    urgency: 'तात्कालिकता',
-    location: 'जगह',
-    affected: 'कौन प्रभावित है',
-    incident: 'क्या हुआ',
-    people: 'लोगों की संख्या',
-    unknown: 'अभी पता नहीं',
-    missing: 'अभी पता नहीं',
-    summary: 'सारांश',
-    summaryWithheld: 'निजता के लिए छोड़ा गया',
-    summaryStale: 'जगह के सुधार से पहले बना था; इसे शामिल करने के लिए योजना अपडेट करें',
-    steps: 'सुझाए गए पहले कदम',
-    taken: 'अब तक उठाए गए कदम',
-    callback: 'कॉलबैक नंबर',
-    reporter: 'रिपोर्ट करने वाले',
-    reporterOther: 'प्रभावित व्यक्ति की मदद करने वाला व्यक्ति',
-    reporterSelf: 'प्रभावित व्यक्ति स्वयं',
-    notDispatched: 'इस ऐप ने किसी आपातकालीन सेवा से संपर्क नहीं किया है। 112 पर कॉल करें।',
-  },
-} as const;
-
-const URGENCY_WORDS = {
-  en: { critical: 'Critical', urgent: 'Urgent', moderate: 'Soon', low: 'Not urgent' },
-  hi: { critical: 'गंभीर', urgent: 'तुरंत', moderate: 'जल्द', low: 'तुरंत नहीं' },
-} as const;
-
-/**
- * The model's coarse area is only trusted while the location is still the model's own: once
- * the person corrects or clears it, the area may describe the old place, so it is not used.
- */
-function coarseArea(input: ReportInput): string | null {
-  return input.fields.location.source === 'user' ? null : input.analysis.generalArea;
-}
-
-/**
- * The location line. With "exclude exact location" it is the model's coarse area when that is
- * still current, otherwise a withheld placeholder; unknown stays unknown.
- */
-function locationText(input: ReportInput, options: ShareOptions, lang: UiLanguage): string | null {
-  const exact = input.fields.location.value;
-  if (!options.excludeLocation || !exact) return exact;
-  return coarseArea(input) ?? LOCATION_WITHHELD[lang];
-}
-
-/** The model's location if the person has since changed or cleared it. */
-function staleTerms(input: ReportInput): string[] {
-  const stale = staleLocation(input.analysis.fields.location.value, input.fields.location.value);
-  return stale ? [stale] : [];
-}
-
-/**
- * Model prose (summary, call script, steps) written before a location correction still names
- * the old place: it is replaced with the current location line, never shown as current.
- */
-function currentProse(
-  text: string,
-  input: ReportInput,
-  options: ShareOptions,
-  lang: UiLanguage,
-): string {
-  const place = locationText(input, options, lang) ?? UNKNOWN_PLACE[lang];
-  return replaceTerms(text, staleTerms(input), place);
-}
-
-/** Applies the person's privacy choices to any free text that goes out. */
-function applyPrivacy(
-  text: string,
-  input: ReportInput,
-  options: ShareOptions,
-  lang: UiLanguage,
-): string {
-  const withoutNames = options.excludeNames
-    ? replaceTerms(text, input.analysis.identifyingNames, NAME_WITHHELD[lang])
-    : text;
-  const exact = input.fields.location.value;
-  if (!options.excludeLocation) return withoutNames;
-  const terms = [...(exact ? [exact] : []), ...staleTerms(input)];
-  return replaceTerms(withoutNames, terms, coarseArea(input) ?? LOCATION_WITHHELD[lang]);
-}
-
-/**
- * With names or the exact location left out, the model's free-text summary is not shared at
- * all: it is bilingual prose, and a name or place may appear in a form (another script, a
- * nickname) that exact matching cannot find. The rest of the report comes from fields.
- */
-function privacyFiltered(options: ShareOptions): boolean {
-  return options.excludeNames || options.excludeLocation;
-}
-
-/** The location changed after the analysis was made, so its prose may describe the old place. */
-function locationIsStale(input: ReportInput): boolean {
-  return staleTerms(input).length > 0;
-}
+export { DEFAULT_SHARE_OPTIONS, type ReportInput, type ShareOptions } from './share';
 
 function summaryText(input: ReportInput, options: ShareOptions, lang: UiLanguage): string {
   if (privacyFiltered(options)) return LABELS[lang].summaryWithheld;

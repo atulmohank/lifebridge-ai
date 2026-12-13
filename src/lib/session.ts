@@ -11,7 +11,7 @@ import { FIELD_KEYS } from '../../shared/schema';
 import { fieldTooLong } from '../../shared/limits';
 import { normaliseText } from '../../shared/text';
 import { isOutdated } from './fields';
-import { DEFAULT_SHARE_OPTIONS, type ShareOptions } from './report';
+import { DEFAULT_SHARE_OPTIONS, type ShareOptions } from './share';
 
 export interface Attachment {
   readonly mimeType: string;

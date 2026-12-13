@@ -4,7 +4,8 @@ import { Sheet } from '../../components/ui/Sheet';
 import type { Strings } from '../../i18n/strings';
 import { ScrollText } from '../../components/ui/ScrollText';
 import { useStrings } from '../../i18n/useStrings';
-import { whatsappUrl, type ShareOptions } from '../../lib/report';
+import { whatsappUrl } from '../../lib/report';
+import type { ShareOptions } from '../../lib/share';
 
 interface ShareSheetProps {
   readonly open: boolean;
