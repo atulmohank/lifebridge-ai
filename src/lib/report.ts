@@ -1,6 +1,7 @@
 import type { Analysis, Fields, UiLanguage } from '../../shared/schema';
 import { scrubPhoneNumbers } from '../../shared/phoneScrub';
 import { UNKNOWN_PLACE, replaceTerms, staleLocation } from '../../shared/text';
+import { STRINGS } from '../i18n/strings';
 
 /**
  * Report formatting: the one place that turns an analysis + the person's corrections into the
@@ -40,7 +41,6 @@ const LOCATION_WITHHELD = { en: '[location withheld]', hi: '[जगह छिप
 const LABELS = {
   en: {
     heading: 'LIFEBridge incident report',
-    unverified: 'Unverified, prepared by the person reporting. Confirm with authorities.',
     outdated: 'Some steps were made before the latest corrections and may not match them.',
     urgency: 'Urgency',
     location: 'Location',
@@ -62,7 +62,6 @@ const LABELS = {
   },
   hi: {
     heading: 'LIFEBridge घटना रिपोर्ट',
-    unverified: 'अपुष्ट, रिपोर्ट करने वाले व्यक्ति द्वारा तैयार। अधिकारियों से पुष्टि करें।',
     outdated: 'कुछ कदम ताज़ा सुधारों से पहले बने थे और उनसे मेल नहीं खा सकते।',
     urgency: 'तात्कालिकता',
     location: 'जगह',
@@ -243,37 +242,44 @@ function reportSection(input: ReportInput, options: ShareOptions, lang: UiLangua
   ].filter((line, i, all) => line !== '' || all[i - 1] !== '');
 }
 
+/** Heading, the interface's "Unverified" label and, when it applies, the outdated warning. */
+function blockHeader(input: ReportInput, lang: UiLanguage): string[] {
+  const heading = lang === 'en' ? LABELS.en.heading : `— ${LABELS.hi.heading} —`;
+  return [heading, STRINGS[lang].unverified, input.outdated ? LABELS[lang].outdated : '', ''];
+}
+
 /**
- * The shareable report: English block, then Hindi block. Step text is in the interface
- * language the analysis was made in, so it is listed once under the English block.
+ * The shareable report: English block, then Hindi block, each with its own labels and its own
+ * privacy placeholders. Step text is in the interface language the analysis was made in, so it
+ * is listed once under the English block.
  */
 export function buildReport(input: ReportInput, options: ShareOptions): string {
   const steps = input.analysis.steps.map(
     (step, i) => `${i + 1}. ${currentProse(step.text, input, options, 'en')}`,
   );
-  const lines = [
-    LABELS.en.heading,
-    LABELS.en.unverified,
-    input.outdated ? LABELS.en.outdated : '',
-    '',
+  const english = [
+    ...blockHeader(input, 'en'),
     ...reportSection(input, options, 'en'),
     '',
     `${LABELS.en.steps}:`,
     ...steps,
     ...takenLines(input.actionsTaken ?? []),
+  ];
+  const hindi = [...blockHeader(input, 'hi'), ...reportSection(input, options, 'hi')];
+  const block = (lines: readonly string[], lang: UiLanguage): string =>
+    applyPrivacy(lines.join('\n'), input, options, lang);
+
+  const text = [
+    block(english, 'en'),
     '',
-    `— ${LABELS.hi.heading} —`,
-    LABELS.hi.unverified,
-    '',
-    ...reportSection(input, options, 'hi'),
+    block(hindi, 'hi'),
     '',
     LABELS.en.notDispatched,
     LABELS.hi.notDispatched,
-  ];
-
-  const text = lines.join('\n').replace(/\n{3,}/g, '\n\n');
-  const privateText = applyPrivacy(text, input, options, 'en');
-  return keepCallback(scrubPhoneNumbers(privateText), options.callbackPhone);
+  ]
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n');
+  return keepCallback(scrubPhoneNumbers(text), options.callbackPhone);
 }
 
 function takenLines(taken: readonly ActionTaken[]): string[] {

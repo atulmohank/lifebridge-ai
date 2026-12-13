@@ -147,3 +147,42 @@ describe('privacy-filtered export', () => {
     expect(report).toContain('Who is affected: [name withheld], near the ramp');
   });
 });
+
+describe('each language block gets its own wording', () => {
+  const named = (): ReportInput => {
+    const base = input();
+    const affected = { value: 'Asha, 70, fell down the stairs', source: 'text' as const };
+    return { ...base, fields: { ...base.fields, affected } };
+  };
+  const split = (report: string): [string, string] => {
+    const at = report.indexOf('— LIFEBridge घटना रिपोर्ट —');
+    return [report.slice(0, at), report.slice(at)];
+  };
+  const noNames = { ...DEFAULT_SHARE_OPTIONS, excludeNames: true };
+
+  it('withholds a name with the placeholder of each block’s language', () => {
+    const [en, hi] = split(buildReport(named(), noNames));
+    expect(en).toContain('Who is affected: [name withheld], 70');
+    expect(hi).toContain('कौन प्रभावित है: [नाम छिपाया गया], 70');
+    expect(hi).not.toContain('[name withheld]');
+    expect(`${en}${hi}`).not.toContain('Asha');
+  });
+
+  it('labels each block unverified with the interface wording', () => {
+    const [en, hi] = split(buildReport(input(), DEFAULT_SHARE_OPTIONS));
+    expect(en).toContain('Unverified — confirm with authorities');
+    expect(hi).toContain('अपुष्ट — अधिकारियों से पुष्टि करें');
+  });
+
+  it('shows the outdated warning in both blocks', () => {
+    const [en, hi] = split(buildReport(input({ outdated: true }), DEFAULT_SHARE_OPTIONS));
+    expect(en).toContain('may not match them');
+    expect(hi).toContain('मेल नहीं खा सकते');
+  });
+
+  it('shares exactly the report text over WhatsApp', () => {
+    const report = buildReport(named(), noNames);
+    const shared = new URL(whatsappUrl(report)).searchParams.get('text');
+    expect(shared).toBe(report);
+  });
+});
