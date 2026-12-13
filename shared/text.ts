@@ -25,7 +25,10 @@ export function replaceTerms(text: string, terms: readonly string[], replacement
     }, text);
 }
 
-const normalise = (text: string): string => text.trim().toLowerCase();
+/** Trimmed, lower-cased and with runs of spaces collapsed: for comparing short texts. */
+export function normaliseText(text: string): string {
+  return text.trim().replace(/\s+/g, ' ').toLowerCase();
+}
 
 /**
  * The model's location when the person has since changed or cleared it, so any prose that
@@ -33,7 +36,7 @@ const normalise = (text: string): string => text.trim().toLowerCase();
  * "Sector 14" → "Sector 14 market gate" keeps the old text accurate).
  */
 export function staleLocation(modelValue: string | null, current: string | null): string | null {
-  const old = normalise(modelValue ?? '');
-  if (old === '' || normalise(current ?? '').includes(old)) return null;
+  const old = normaliseText(modelValue ?? '');
+  if (old === '' || normaliseText(current ?? '').includes(old)) return null;
   return modelValue;
 }

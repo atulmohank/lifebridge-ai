@@ -8,7 +8,7 @@ import {
 import { LIMITS, base64ByteLength } from '../shared/limits.js';
 import { scrubPhoneNumbers } from '../shared/phoneScrub.js';
 import { resolveResourceIds } from '../shared/resources.js';
-import { UNKNOWN_PLACE, replaceTerms, staleLocation } from '../shared/text.js';
+import { UNKNOWN_PLACE, normaliseText, replaceTerms, staleLocation } from '../shared/text.js';
 import {
   AnalysisSchema,
   AnalyzeRequestSchema,
@@ -17,6 +17,7 @@ import {
   type AnalyzeResponse,
   type Corrections,
   type ParsedAnalyzeRequest,
+  type Resolution,
   type UiLanguage,
 } from '../shared/schema.js';
 import type { GenerateAnalysis } from './gemini.js';
@@ -131,21 +132,23 @@ function withCorrectedLocation(
 /**
  * Facts the person confirmed always win, whatever the model says: their values replace the
  * model's fields (an empty value means they cleared it: "unknown"), contradictions about
- * those fields are dropped as resolved, and a corrected location replaces the old one in prose.
+ * those fields (or "other" ones the person settled) are dropped as resolved, and a corrected location replaces the old one in prose.
  */
 export function applyCorrections(
   analysis: Analysis,
   corrections: Corrections = {},
   language: UiLanguage = 'en',
+  resolutions: readonly Resolution[] = [],
 ): Analysis {
   const confirmed = FIELD_KEYS.filter((key) => corrections[key] !== undefined);
-  if (confirmed.length === 0) return analysis;
+  const settled = new Set(resolutions.map((r) => normaliseText(r.conflict)));
+  if (confirmed.length === 0 && settled.size === 0) return analysis;
   const fields = { ...analysis.fields };
   for (const key of confirmed) {
     fields[key] = { value: (corrections[key] ?? '').trim() || null, source: 'user' };
   }
-  const contradictions = analysis.contradictions.filter(
-    (c) => c.field === 'other' || !confirmed.includes(c.field),
+  const contradictions = analysis.contradictions.filter((c) =>
+    c.field === 'other' ? !settled.has(normaliseText(c.summary)) : !confirmed.includes(c.field),
   );
   const next = { ...analysis, fields, contradictions };
   return corrections.location === undefined
@@ -228,6 +231,7 @@ export async function handleAnalyze(
     sanitizeAnalysis(result.analysis),
     parsed.data.corrections,
     parsed.data.language,
+    parsed.data.resolutions,
   );
   return { status: 200, body: { ok: true, analysis } };
 }

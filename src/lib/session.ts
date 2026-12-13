@@ -4,8 +4,11 @@ import type {
   ApiError,
   Corrections,
   FieldKey,
+  Resolution,
   UiLanguage,
 } from '../../shared/schema';
+import { normaliseText } from '../../shared/text';
+import { isOutdated } from './fields';
 import { DEFAULT_SHARE_OPTIONS, type ShareOptions } from './report';
 
 export interface Attachment {
@@ -30,6 +33,7 @@ export type AnalysisState =
       readonly previous: Analysis | null;
       /** Corrections sent with this request; edits made while waiting are not in it. */
       readonly sent: Corrections;
+      readonly sentChoices: readonly Resolution[];
     }
   | { readonly status: 'success'; readonly analysis: Analysis }
   | { readonly status: 'partial'; readonly analysis: Analysis; readonly error: ApiError }
@@ -48,8 +52,10 @@ export interface Session {
   readonly applied: Corrections;
   /** Indexes of contradictions the person resolved in the current analysis. */
   readonly resolved: readonly number[];
-  /** Values picked for contradictions that are not about one field ("other"). */
-  readonly otherChoices: readonly string[];
+  /** Answers picked for "other" contradictions, one per contradiction (by its summary). */
+  readonly choices: readonly Resolution[];
+  /** Answers the current analysis was produced with. */
+  readonly appliedChoices: readonly Resolution[];
   /** Steps the person marked done (index → time), kept in memory only. */
   readonly stepsDone: Readonly<Record<number, string>>;
   /** Sharing choices for this incident (callback opt-in included); cleared on start over. */
@@ -92,7 +98,8 @@ export function initialSession(language: UiLanguage = 'en'): Session {
     edits: {},
     applied: {},
     resolved: [],
-    otherChoices: [],
+    choices: [],
+    appliedChoices: [],
     stepsDone: {},
     share: DEFAULT_SHARE_OPTIONS,
     requestId: 0,
@@ -121,26 +128,29 @@ function withDraft(session: Session, draft: Partial<Draft>): Session {
   return { ...session, draft: { ...session.draft, ...draft } };
 }
 
-const normalise = (value: string): string => value.trim().toLowerCase();
+const sameConflict = (a: string, b: string): boolean => normaliseText(a) === normaliseText(b);
 
-/** "Other" contradictions the person already settled stay settled after a re-analysis. */
-function stillResolved(analysis: Analysis, otherChoices: readonly string[]): number[] {
-  const chosen = new Set(otherChoices.map(normalise));
+/**
+ * "Other" contradictions the person answered stay marked as answered after a re-analysis,
+ * matched by the contradiction itself (its summary), never by option text.
+ */
+function stillResolved(analysis: Analysis, choices: readonly Resolution[]): number[] {
   return analysis.contradictions.flatMap((contradiction, index) =>
     contradiction.field === 'other' &&
-    contradiction.options.some((option) => chosen.has(normalise(option.value)))
+    choices.some((choice) => sameConflict(choice.conflict, contradiction.summary))
       ? [index]
       : [],
   );
 }
 
 function received(session: Session, analysis: Analysis): Session {
-  const sent = session.analysis.status === 'loading' ? session.analysis.sent : session.edits;
+  const loading = session.analysis.status === 'loading' ? session.analysis : null;
   return {
     ...session,
     analysis: { status: 'success', analysis },
-    applied: sent,
-    resolved: stillResolved(analysis, session.otherChoices),
+    applied: loading ? loading.sent : session.edits,
+    appliedChoices: loading ? loading.sentChoices : session.choices,
+    resolved: stillResolved(analysis, session.choices),
     stepsDone: {},
   };
 }
@@ -157,6 +167,7 @@ function failed(session: Session, error: ApiError): Session {
 
 function startRequest(session: Session, keepEdits: boolean): Session {
   const edits = keepEdits ? session.edits : {};
+  const choices = keepEdits ? session.choices : [];
   return {
     ...session,
     phase: 'act',
@@ -164,11 +175,13 @@ function startRequest(session: Session, keepEdits: boolean): Session {
       status: 'loading',
       previous: keepEdits ? currentAnalysis(session.analysis) : null,
       sent: edits,
+      sentChoices: choices,
     },
     edits,
     applied: keepEdits ? session.applied : {},
     resolved: keepEdits ? session.resolved : [],
-    otherChoices: keepEdits ? session.otherChoices : [],
+    choices,
+    appliedChoices: keepEdits ? session.appliedChoices : [],
     requestId: session.requestId + 1,
   };
 }
@@ -177,14 +190,40 @@ function resolveConflict(
   session: Session,
   action: Extract<Action, { type: 'resolveConflict' }>,
 ): Session {
-  const edits =
-    action.key === 'other' ? session.edits : { ...session.edits, [action.key]: action.value };
   const resolved = session.resolved.includes(action.index)
     ? session.resolved
     : [...session.resolved, action.index];
-  const otherChoices =
-    action.key === 'other' ? [...session.otherChoices, action.value] : session.otherChoices;
-  return { ...session, edits, resolved, otherChoices };
+  if (action.key !== 'other') {
+    return { ...session, edits: { ...session.edits, [action.key]: action.value }, resolved };
+  }
+  const conflict = currentAnalysis(session.analysis)?.contradictions[action.index]?.summary;
+  if (conflict === undefined) return session;
+  // One answer per contradiction: a new pick replaces the earlier one.
+  const choices = [
+    ...session.choices.filter((choice) => !sameConflict(choice.conflict, conflict)),
+    { conflict, choice: action.value },
+  ];
+  return { ...session, choices, resolved };
+}
+
+function sameChoices(a: readonly Resolution[], b: readonly Resolution[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every((x) => b.some((y) => sameConflict(x.conflict, y.conflict) && x.choice === y.choice))
+  );
+}
+
+/**
+ * Whether the plan on screen was made without some of the person's latest facts: an edited
+ * field or an "other" answer that has not been through a successful analysis yet.
+ */
+export function isSessionOutdated(session: Session): boolean {
+  const analysis = currentAnalysis(session.analysis);
+  if (!analysis) return false;
+  return (
+    isOutdated(analysis, session.edits, session.applied) ||
+    !sameChoices(session.choices, session.appliedChoices)
+  );
 }
 
 function toggleDone(
@@ -253,5 +292,6 @@ export function toRequest(session: Session): AnalyzeRequest {
     language: session.language,
     helpingOther: session.draft.helpingOther,
     corrections: Object.keys(corrections).length > 0 ? corrections : undefined,
+    resolutions: session.choices.length > 0 ? [...session.choices] : undefined,
   };
 }

@@ -123,18 +123,23 @@ describe('corrections edge cases', () => {
       ],
     };
     const withOther = makeAnalysis({ contradictions: [timeConflict] });
-    mockApi({ ok: true, analysis: withOther }, { ok: true, analysis: withOther });
+    const api = mockApi({ ok: true, analysis: withOther }, { ok: true, analysis: withOther });
     const user = await startAnalysis();
     await screen.findByText('The time differs');
 
     await user.click(screen.getByRole('button', { name: 'Use this: Just now' }));
     expect(screen.getByText('Resolved')).toBeInTheDocument();
+    // The answer has not reached the model yet, so the plan is outdated.
+    expect(screen.getAllByText('Outdated').length).toBeGreaterThan(0);
 
     const count = screen.getByLabelText('Number of people');
     await user.clear(count);
     await user.type(count, '2');
     await user.click(screen.getByRole('button', { name: 'Update my plan' }));
     await vi.waitFor(() => expect(screen.queryByText('Outdated')).not.toBeInTheDocument());
+    expect(requestBody(api, 1)).toMatchObject({
+      resolutions: [{ conflict: 'The time differs', choice: 'Just now' }],
+    });
     expect(screen.getByText('Resolved')).toBeInTheDocument();
   });
 

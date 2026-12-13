@@ -71,7 +71,8 @@ describe('sessionReducer', () => {
       { type: 'resolveConflict', index: 1, key: 'other', value: 'x' },
     ]);
     expect(s.edits).toEqual({ location: 'Sector 14' });
-    expect(s.resolved).toEqual([0, 1]);
+    // No analysis is on screen, so there is no "other" contradiction 1 to resolve.
+    expect(s.resolved).toEqual([0]);
   });
 
   it('handles draft, language, navigation and reset actions', () => {

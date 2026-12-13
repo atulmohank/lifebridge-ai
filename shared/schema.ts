@@ -48,6 +48,16 @@ const CorrectionsSchema = z
   .partial();
 export type Corrections = z.infer<typeof CorrectionsSchema>;
 
+/**
+ * A choice the person made for a contradiction that is not about one field ("other").
+ * The contradiction's summary identifies it; option text alone is not unique across conflicts.
+ */
+const ResolutionSchema = z.object({
+  conflict: z.string().trim().min(1).max(400),
+  choice: z.string().trim().min(1).max(400),
+});
+export type Resolution = z.infer<typeof ResolutionSchema>;
+
 export const AnalyzeRequestSchema = z
   .object({
     text: z.string().max(LIMITS.maxTextChars).default(''),
@@ -56,6 +66,7 @@ export const AnalyzeRequestSchema = z
     language: z.enum(UI_LANGUAGES).default('en'),
     helpingOther: z.boolean().default(false),
     corrections: CorrectionsSchema.optional(),
+    resolutions: z.array(ResolutionSchema).max(6).optional(),
   })
   .refine((r) => r.text.trim().length > 0 || r.image !== undefined || r.audio !== undefined, {
     message: 'Describe the situation in words, a photo, or a voice note.',

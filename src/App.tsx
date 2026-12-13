@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { useStrings, LanguageContext } from './i18n/useStrings';
 import { requestAnalysis } from './lib/api';
-import { effectiveFields, isOutdated } from './lib/fields';
+import { effectiveFields } from './lib/fields';
 import { buildReport, type ReportInput } from './lib/report';
 import {
   currentAnalysis,
   initialSession,
+  isSessionOutdated,
   sessionReducer,
   toRequest,
   type Action,
@@ -25,8 +26,7 @@ function reportInputFor(session: Session): ReportInput | null {
     analysis,
     fields: effectiveFields(analysis, session.edits),
     helpingOther: session.draft.helpingOther,
-    outdated:
-      isOutdated(analysis, session.edits, session.applied) || session.analysis.status === 'partial',
+    outdated: isSessionOutdated(session) || session.analysis.status === 'partial',
     actionsTaken: analysis.steps.flatMap((step, index) => {
       const at = session.stepsDone[index];
       return at ? [{ text: step.text, at }] : [];
@@ -118,7 +118,7 @@ export default function App(): React.JSX.Element {
             state={session.analysis}
             analysis={analysis}
             fields={analysis ? effectiveFields(analysis, session.edits) : null}
-            outdated={analysis ? isOutdated(analysis, session.edits, session.applied) : false}
+            outdated={isSessionOutdated(session)}
             resolved={session.resolved}
             stepsDone={session.stepsDone}
             onToggleDone={(index) => dispatch({ type: 'toggleStepDone', index, at: clockTime() })}
